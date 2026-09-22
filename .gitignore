@@ -1,0 +1,57 @@
+# ==============================================================================
+# DevMirror - Unified .gitignore
+# ==============================================================================
+
+# --- Operating System & Editor Files ---
+.DS_Store
+Thumbs.db
+desktop.ini
+*.log
+*.tmp
+*.bak
+
+# --- IDE Files ---
+.idea/
+*.iml
+*.iws
+*.ipr
+.vscode/
+*.sublime-project
+*.sublime-workspace
+.project
+.classpath
+.settings/
+
+# --- Backend (Java & Maven) ---
+backend/target/
+backend/pom.xml.tag
+backend/pom.xml.releaseBackup
+backend/pom.xml.versionsBackup
+backend/pom.xml.next
+backend/release.properties
+backend/dependency-reduced-pom.xml
+backend/buildNumber.properties
+backend/.mvn/timing.properties
+backend/.mvn/wrapper/maven-wrapper.jar
+*.class
+hs_err_pid*
+
+# --- Frontend (Node & React) ---
+frontend/node_modules/
+frontend/dist/
+frontend/dist-ssr/
+frontend/.pnp
+frontend/.pnp.js
+frontend/coverage/
+*.lcov
+frontend/.eslintcache
+
+# --- Environment & Credentials ---
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+*.pem
+*.key
+credentials.json
