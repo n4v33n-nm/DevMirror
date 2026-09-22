@@ -10,6 +10,8 @@ import ProblemsPage from '../pages/ProblemsPage'
 import ProblemWorkspacePage from '../pages/ProblemWorkspacePage'
 import ProfilePage from '../pages/ProfilePage'
 import SubmissionsPage from '../pages/SubmissionsPage'
+import SubmissionDetailPage from '../pages/SubmissionDetailPage'
+import ProgressPage from '../pages/ProgressPage'
 import ProtectedRoute from '../components/ProtectedRoute'
 import PublicRoute from '../components/PublicRoute'
 
@@ -80,6 +82,22 @@ export default function AppRoutes() {
         element={
           <ProtectedRoute>
             <SubmissionsPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/submissions/:id"
+        element={
+          <ProtectedRoute>
+            <SubmissionDetailPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/progress"
+        element={
+          <ProtectedRoute>
+            <ProgressPage />
           </ProtectedRoute>
         }
       />

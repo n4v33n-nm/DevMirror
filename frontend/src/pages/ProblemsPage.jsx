@@ -8,6 +8,8 @@ export default function ProblemsPage() {
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState('')
   const [selectedDifficulty, setSelectedDifficulty] = useState('ALL')
+  const [selectedCategory, setSelectedCategory] = useState('ALL')
+  const [selectedStatus, setSelectedStatus] = useState('ALL') // 'ALL' | 'SOLVED' | 'UNSOLVED'
   const [searchQuery, setSearchQuery] = useState('')
 
   const fetchProblems = async () => {
@@ -15,7 +17,7 @@ export default function ProblemsPage() {
     setError('')
     try {
       const data = await problemService.getProblems()
-      setProblems(data)
+      setProblems(data || [])
     } catch (err) {
       setError(err.userMessage || 'Failed to load problems. Please verify backend connectivity.')
     } finally {
@@ -27,11 +29,26 @@ export default function ProblemsPage() {
     fetchProblems()
   }, [])
 
-  // Filter problems locally by difficulty and search term
+  // Extract unique categories from loaded problems
+  const availableCategories = Array.from(
+    new Set(problems.map((p) => p.category).filter(Boolean))
+  )
+
+  // Filter problems locally by difficulty, category, status, and search query
   const filteredProblems = problems.filter((problem) => {
     const matchesDifficulty =
       selectedDifficulty === 'ALL' ||
       (problem.difficulty || '').toUpperCase() === selectedDifficulty
+
+    const matchesCategory =
+      selectedCategory === 'ALL' ||
+      (problem.category || '').toUpperCase() === selectedCategory
+
+    const isSolved = Boolean(problem.solved)
+    const matchesStatus =
+      selectedStatus === 'ALL' ||
+      (selectedStatus === 'SOLVED' && isSolved) ||
+      (selectedStatus === 'UNSOLVED' && !isSolved)
 
     const query = searchQuery.trim().toLowerCase()
     const matchesSearch =
@@ -39,7 +56,7 @@ export default function ProblemsPage() {
       (problem.title || '').toLowerCase().includes(query) ||
       (problem.category || '').toLowerCase().includes(query)
 
-    return matchesDifficulty && matchesSearch
+    return matchesDifficulty && matchesCategory && matchesStatus && matchesSearch
   })
 
   return (
@@ -68,68 +85,151 @@ export default function ProblemsPage() {
           padding: '20px',
           marginBottom: '28px',
           display: 'flex',
-          flexWrap: 'wrap',
-          alignItems: 'center',
-          justifyContent: 'space-between',
+          flexDirection: 'column',
           gap: '16px',
         }}
       >
-        {/* Difficulty Filter Tabs */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          {['ALL', 'EASY', 'MEDIUM', 'HARD'].map((diff) => {
-            const isSelected = selectedDifficulty === diff
-            return (
-              <button
-                key={diff}
-                type="button"
-                onClick={() => setSelectedDifficulty(diff)}
-                style={{
-                  padding: '7px 16px',
-                  borderRadius: 'var(--radius-sm)',
-                  fontSize: '0.85rem',
-                  fontWeight: 600,
-                  cursor: 'pointer',
-                  transition: 'all var(--transition-fast)',
-                  color: isSelected ? '#ffffff' : 'var(--text-secondary)',
-                  backgroundColor: isSelected
-                    ? 'var(--accent-primary)'
-                    : 'rgba(255, 255, 255, 0.05)',
-                  border: isSelected
-                    ? '1px solid var(--accent-primary)'
-                    : '1px solid var(--border-subtle)',
-                }}
-              >
-                {diff === 'ALL' ? 'All Difficulties' : diff.charAt(0) + diff.slice(1).toLowerCase()}
-              </button>
-            )
-          })}
+        {/* First Row: Difficulty Tabs & Search */}
+        <div
+          style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '16px',
+          }}
+        >
+          {/* Difficulty Filter Tabs */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            {['ALL', 'EASY', 'MEDIUM', 'HARD'].map((diff) => {
+              const isSelected = selectedDifficulty === diff
+              return (
+                <button
+                  key={diff}
+                  type="button"
+                  onClick={() => setSelectedDifficulty(diff)}
+                  style={{
+                    padding: '7px 16px',
+                    borderRadius: 'var(--radius-sm)',
+                    fontSize: '0.85rem',
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                    transition: 'all var(--transition-fast)',
+                    color: isSelected ? '#ffffff' : 'var(--text-secondary)',
+                    backgroundColor: isSelected
+                      ? 'var(--accent-primary)'
+                      : 'rgba(255, 255, 255, 0.05)',
+                    border: isSelected
+                      ? '1px solid var(--accent-primary)'
+                      : '1px solid var(--border-subtle)',
+                  }}
+                >
+                  {diff === 'ALL' ? 'All Difficulties' : diff.charAt(0) + diff.slice(1).toLowerCase()}
+                </button>
+              )
+            })}
+          </div>
+
+          {/* Search Input */}
+          <div style={{ position: 'relative', minWidth: '240px', flex: '1 1 240px', maxWidth: '360px' }}>
+            <input
+              type="text"
+              placeholder="Search problems or category..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              style={{
+                width: '100%',
+                padding: '8px 16px',
+                borderRadius: 'var(--radius-sm)',
+                backgroundColor: 'rgba(15, 21, 35, 0.8)',
+                border: '1px solid var(--border-subtle)',
+                color: 'var(--text-primary)',
+                fontSize: '0.88rem',
+                outline: 'none',
+                transition: 'border-color var(--transition-fast)',
+              }}
+              onFocus={(e) => {
+                e.target.style.borderColor = 'var(--accent-primary)'
+              }}
+              onBlur={(e) => {
+                e.target.style.borderColor = 'var(--border-subtle)'
+              }}
+            />
+          </div>
         </div>
 
-        {/* Search Input */}
-        <div style={{ position: 'relative', minWidth: '240px', flex: '1 1 240px', maxWidth: '360px' }}>
-          <input
-            type="text"
-            placeholder="Search problems or category..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            style={{
-              width: '100%',
-              padding: '8px 16px',
-              borderRadius: 'var(--radius-sm)',
-              backgroundColor: 'rgba(15, 21, 35, 0.8)',
-              border: '1px solid var(--border-subtle)',
-              color: 'var(--text-primary)',
-              fontSize: '0.88rem',
-              outline: 'none',
-              transition: 'border-color var(--transition-fast)',
-            }}
-            onFocus={(e) => {
-              e.target.style.borderColor = 'var(--accent-primary)'
-            }}
-            onBlur={(e) => {
-              e.target.style.borderColor = 'var(--border-subtle)'
-            }}
-          />
+        {/* Second Row: Status Filter & Category Filter */}
+        <div
+          style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            gap: '16px',
+            paddingTop: '12px',
+            borderTop: '1px solid var(--border-subtle)',
+          }}
+        >
+          {/* Status Filter */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <span style={{ fontSize: '0.82rem', color: 'var(--text-muted)', fontWeight: 600 }}>
+              Status:
+            </span>
+            {[
+              { key: 'ALL', label: 'All' },
+              { key: 'SOLVED', label: '✓ Solved' },
+              { key: 'UNSOLVED', label: '○ Unsolved' },
+            ].map(({ key, label }) => {
+              const isSelected = selectedStatus === key
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => setSelectedStatus(key)}
+                  style={{
+                    padding: '5px 12px',
+                    borderRadius: 'var(--radius-sm)',
+                    fontSize: '0.82rem',
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                    transition: 'all var(--transition-fast)',
+                    color: isSelected ? 'var(--text-primary)' : 'var(--text-muted)',
+                    backgroundColor: isSelected ? 'rgba(255, 255, 255, 0.1)' : 'transparent',
+                    border: isSelected ? '1px solid var(--border-subtle)' : '1px solid transparent',
+                  }}
+                >
+                  {label}
+                </button>
+              )
+            })}
+          </div>
+
+          {/* Category Dropdown */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginLeft: 'auto' }}>
+            <span style={{ fontSize: '0.82rem', color: 'var(--text-muted)', fontWeight: 600 }}>
+              Category:
+            </span>
+            <select
+              value={selectedCategory}
+              onChange={(e) => setSelectedCategory(e.target.value)}
+              style={{
+                padding: '6px 12px',
+                borderRadius: 'var(--radius-sm)',
+                backgroundColor: 'rgba(15, 21, 35, 0.8)',
+                border: '1px solid var(--border-subtle)',
+                color: 'var(--text-primary)',
+                fontSize: '0.85rem',
+                outline: 'none',
+                cursor: 'pointer',
+              }}
+            >
+              <option value="ALL">All Categories</option>
+              {availableCategories.map((cat) => (
+                <option key={cat} value={cat}>
+                  {cat}
+                </option>
+              ))}
+            </select>
+          </div>
         </div>
       </div>
 
@@ -158,9 +258,7 @@ export default function ProblemsPage() {
           <p style={{ color: 'var(--text-secondary)', fontSize: '0.92rem' }}>
             Loading problem catalog...
           </p>
-          <style>
-            {`@keyframes spin { to { transform: rotate(360deg); } }`}
-          </style>
+          <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
         </div>
       )}
 
@@ -216,6 +314,8 @@ export default function ProblemsPage() {
                 type="button"
                 onClick={() => {
                   setSelectedDifficulty('ALL')
+                  setSelectedCategory('ALL')
+                  setSelectedStatus('ALL')
                   setSearchQuery('')
                 }}
                 style={{
@@ -237,7 +337,7 @@ export default function ProblemsPage() {
                   key={problem.id}
                   className="glass-panel"
                   style={{
-                    padding: '22px 28px',
+                    padding: '20px 28px',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'space-between',
@@ -247,6 +347,27 @@ export default function ProblemsPage() {
                 >
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', flex: 1 }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
+                      {/* Solved status indicator */}
+                      <span
+                        data-testid={`problem-solved-indicator-${problem.id}`}
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          width: '22px',
+                          height: '22px',
+                          borderRadius: '50%',
+                          fontSize: '0.85rem',
+                          fontWeight: 800,
+                          color: problem.solved ? '#34d399' : 'var(--text-muted)',
+                          backgroundColor: problem.solved ? 'rgba(16, 185, 129, 0.15)' : 'rgba(255, 255, 255, 0.04)',
+                          border: problem.solved ? '1px solid rgba(16, 185, 129, 0.35)' : '1px solid var(--border-subtle)',
+                        }}
+                        title={problem.solved ? 'Solved' : 'Unsolved'}
+                      >
+                        {problem.solved ? '✓' : '○'}
+                      </span>
+
                       <Link
                         to={`/problems/${problem.id}`}
                         style={{

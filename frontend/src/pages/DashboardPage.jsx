@@ -1,10 +1,70 @@
-import React from 'react'
+import React, { useState, useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
+import progressService from '../services/progressService'
 
 export default function DashboardPage() {
   const { user } = useAuth()
   const displayName = user?.name || 'Developer'
+
+  const [progress, setProgress] = useState(null)
+  const [isLoading, setIsLoading] = useState(true)
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    const loadDashboardData = async () => {
+      setIsLoading(true)
+      setError('')
+      try {
+        const data = await progressService.getUserProgress()
+        setProgress(data)
+      } catch (err) {
+        setError(err.userMessage || 'Failed to load progress metrics.')
+      } finally {
+        setIsLoading(false)
+      }
+    }
+
+    loadDashboardData()
+  }, [])
+
+  const formatTimeAgo = (dateString) => {
+    if (!dateString) return 'Just now'
+    try {
+      const date = new Date(dateString)
+      const diffSecs = Math.floor((Date.now() - date.getTime()) / 1000)
+      if (diffSecs < 60) return `${Math.max(1, diffSecs)}s ago`
+      const diffMins = Math.floor(diffSecs / 60)
+      if (diffMins < 60) return `${diffMins}m ago`
+      const diffHours = Math.floor(diffMins / 60)
+      if (diffHours < 24) return `${diffHours}h ago`
+      return date.toLocaleDateString()
+    } catch {
+      return 'Recently'
+    }
+  }
+
+  const getStatusBadge = (status) => {
+    switch (status) {
+      case 'ACCEPTED':
+        return { label: '✓ Accepted', color: '#34d399', bg: 'rgba(16, 185, 129, 0.12)' }
+      case 'WRONG_ANSWER':
+        return { label: '✗ Wrong Answer', color: '#fb7185', bg: 'rgba(244, 63, 94, 0.12)' }
+      case 'COMPILE_ERROR':
+        return { label: '⚠️ Compile Error', color: '#fbbf24', bg: 'rgba(245, 158, 11, 0.12)' }
+      case 'TIME_LIMIT_EXCEEDED':
+        return { label: '⏱ Timeout', color: '#fbbf24', bg: 'rgba(245, 158, 11, 0.12)' }
+      case 'RUNTIME_ERROR':
+      default:
+        return { label: '💥 Runtime Error', color: '#f87171', bg: 'rgba(239, 68, 68, 0.12)' }
+    }
+  }
+
+  const getSkillLevel = (solvedCount) => {
+    if (!solvedCount || solvedCount < 5) return 'Beginner'
+    if (solvedCount < 15) return 'Intermediate'
+    return 'Advanced'
+  }
 
   return (
     <div className="container" style={{ padding: '40px 24px' }}>
@@ -36,6 +96,11 @@ export default function DashboardPage() {
           >
             <span>✨</span>
             <span>Developer Workspace Active</span>
+            {isLoading && (
+              <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginLeft: '8px' }}>
+                (Syncing metrics...)
+              </span>
+            )}
           </div>
 
           <h1
@@ -56,16 +121,34 @@ export default function DashboardPage() {
               maxWidth: '650px',
             }}
           >
-            <strong>DevMirror</strong> — Your AI Software Engineer Simulator. Sharpen your algorithmic problem solving, automated evaluation, and engineering capabilities.
+            <strong>DevMirror</strong> — Your AI Software Engineer Simulator. Practice algorithmic problem solving, automated evaluation, and engineering capabilities.
           </p>
         </div>
       </div>
 
-      {/* Metrics & Statistics Grid */}
+      {/* Error state */}
+      {error && (
+        <div
+          role="alert"
+          style={{
+            padding: '16px 20px',
+            borderRadius: 'var(--radius-sm)',
+            backgroundColor: 'rgba(244, 63, 94, 0.1)',
+            border: '1px solid rgba(244, 63, 94, 0.25)',
+            color: '#fb7185',
+            fontSize: '0.9rem',
+            marginBottom: '24px',
+          }}
+        >
+          {error}
+        </div>
+      )}
+
+      {/* Real Metrics & Statistics Grid */}
       <div
         style={{
           display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
           gap: '24px',
           marginBottom: '36px',
         }}
@@ -95,6 +178,7 @@ export default function DashboardPage() {
             </span>
           </div>
           <div
+            data-testid="dashboard-problems-solved"
             style={{
               fontSize: '2.4rem',
               fontWeight: 800,
@@ -103,10 +187,10 @@ export default function DashboardPage() {
               marginBottom: '8px',
             }}
           >
-            0
+            {progress?.totalSolved ?? 0}
           </div>
           <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
-            Placeholder metric (Phase 9.2 connection)
+            Out of {progress?.totalProblems ?? 0} catalog problems
           </p>
         </div>
 
@@ -135,6 +219,7 @@ export default function DashboardPage() {
             </span>
           </div>
           <div
+            data-testid="dashboard-total-submissions"
             style={{
               fontSize: '2.4rem',
               fontWeight: 800,
@@ -143,14 +228,55 @@ export default function DashboardPage() {
               marginBottom: '8px',
             }}
           >
-            0
+            {progress?.totalSubmissions ?? 0}
           </div>
           <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
-            Placeholder metric (Phase 9.2 connection)
+            Total evaluations recorded
           </p>
         </div>
 
-        {/* Skill Level */}
+        {/* Acceptance Rate */}
+        <div className="glass-panel" style={{ padding: '28px' }}>
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              marginBottom: '16px',
+            }}
+          >
+            <span style={{ color: 'var(--text-secondary)', fontSize: '0.9rem', fontWeight: 600 }}>
+              Acceptance Rate
+            </span>
+            <span
+              style={{
+                fontSize: '1.4rem',
+                padding: '8px',
+                borderRadius: 'var(--radius-sm)',
+                backgroundColor: 'rgba(16, 185, 129, 0.1)',
+              }}
+            >
+              📈
+            </span>
+          </div>
+          <div
+            data-testid="dashboard-acceptance-rate"
+            style={{
+              fontSize: '2.4rem',
+              fontWeight: 800,
+              color: 'var(--accent-emerald)',
+              lineHeight: 1,
+              marginBottom: '8px',
+            }}
+          >
+            {progress?.acceptanceRate ?? 0}%
+          </div>
+          <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
+            {progress?.acceptedSubmissions ?? 0} accepted solutions
+          </p>
+        </div>
+
+        {/* Current Skill Level */}
         <div className="glass-panel" style={{ padding: '28px' }}>
           <div
             style={{
@@ -183,15 +309,141 @@ export default function DashboardPage() {
               marginBottom: '8px',
             }}
           >
-            Beginner
+            {getSkillLevel(progress?.totalSolved)}
           </div>
           <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
             Evaluation tier based on verified test runs
           </p>
         </div>
+
+        {/* Practice Streak */}
+        <div className="glass-panel" style={{ padding: '28px' }}>
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              marginBottom: '16px',
+            }}
+          >
+            <span style={{ color: 'var(--text-secondary)', fontSize: '0.9rem', fontWeight: 600 }}>
+              Current Streak
+            </span>
+            <span
+              style={{
+                fontSize: '1.4rem',
+                padding: '8px',
+                borderRadius: 'var(--radius-sm)',
+                backgroundColor: 'rgba(245, 158, 11, 0.1)',
+              }}
+            >
+              🔥
+            </span>
+          </div>
+          <div
+            style={{
+              fontSize: '2.4rem',
+              fontWeight: 800,
+              color: 'var(--accent-amber)',
+              lineHeight: 1,
+              marginBottom: '8px',
+            }}
+          >
+            {progress?.currentStreak ?? 0}
+            <span style={{ fontSize: '1rem', fontWeight: 500, marginLeft: '6px' }}>
+              {(progress?.currentStreak ?? 0) === 1 ? 'day' : 'days'}
+            </span>
+          </div>
+          <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
+            Active practice consistency
+          </p>
+        </div>
       </div>
 
-      {/* Quick Actions & Platform Modules */}
+      {/* Recent Activity Section */}
+      {!isLoading && progress?.recentSubmissions && progress.recentSubmissions.length > 0 && (
+        <div className="glass-panel" style={{ padding: '32px', marginBottom: '36px' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
+            <h2 style={{ fontSize: '1.3rem', fontWeight: 700 }}>
+              Recent Activity
+            </h2>
+            <Link
+              to="/submissions"
+              style={{
+                fontSize: '0.85rem',
+                color: 'var(--accent-primary)',
+                fontWeight: 600,
+              }}
+            >
+              View Full History →
+            </Link>
+          </div>
+
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+            {progress.recentSubmissions.slice(0, 5).map((sub) => {
+              const badge = getStatusBadge(sub.status)
+              const subId = sub.id || sub.submissionId
+              return (
+                <div
+                  key={subId}
+                  style={{
+                    padding: '14px 18px',
+                    borderRadius: 'var(--radius-sm)',
+                    backgroundColor: 'rgba(15, 21, 35, 0.5)',
+                    border: '1px solid var(--border-subtle)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                    <span
+                      style={{
+                        padding: '3px 10px',
+                        borderRadius: 'var(--radius-full)',
+                        fontSize: '0.78rem',
+                        fontWeight: 700,
+                        color: badge.color,
+                        backgroundColor: badge.bg,
+                      }}
+                    >
+                      {badge.label}
+                    </span>
+                    <Link
+                      to={`/problems/${sub.problemId}`}
+                      style={{
+                        color: 'var(--text-primary)',
+                        fontWeight: 600,
+                        fontSize: '0.92rem',
+                      }}
+                    >
+                      {sub.problemTitle || `Problem #${sub.problemId}`}
+                    </Link>
+                  </div>
+
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '16px', fontSize: '0.85rem' }}>
+                    <span style={{ color: 'var(--text-muted)' }}>
+                      {formatTimeAgo(sub.submittedAt)}
+                    </span>
+                    <Link
+                      to={`/submissions/${subId}`}
+                      style={{
+                        color: 'var(--accent-primary)',
+                        fontWeight: 600,
+                        fontSize: '0.82rem',
+                      }}
+                    >
+                      Inspect →
+                    </Link>
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* Quick Navigation Links */}
       <div
         className="glass-panel"
         style={{
@@ -225,6 +477,42 @@ export default function DashboardPage() {
           >
             <span>💻</span>
             <span>Browse Problems</span>
+          </Link>
+          <Link
+            to="/submissions"
+            style={{
+              padding: '12px 24px',
+              borderRadius: 'var(--radius-sm)',
+              backgroundColor: 'rgba(255, 255, 255, 0.05)',
+              border: '1px solid var(--border-subtle)',
+              color: 'var(--text-primary)',
+              fontWeight: 600,
+              fontSize: '0.95rem',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '8px',
+            }}
+          >
+            <span>📜</span>
+            <span>Submission History</span>
+          </Link>
+          <Link
+            to="/progress"
+            style={{
+              padding: '12px 24px',
+              borderRadius: 'var(--radius-sm)',
+              backgroundColor: 'rgba(255, 255, 255, 0.05)',
+              border: '1px solid var(--border-subtle)',
+              color: 'var(--text-primary)',
+              fontWeight: 600,
+              fontSize: '0.95rem',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '8px',
+            }}
+          >
+            <span>📊</span>
+            <span>View Progress</span>
           </Link>
           <Link
             to="/profile"

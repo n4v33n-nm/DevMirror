@@ -106,6 +106,34 @@ export default function Navbar() {
                 Problems
               </Link>
               <Link
+                to="/submissions"
+                style={{
+                  padding: '8px 16px',
+                  borderRadius: 'var(--radius-sm)',
+                  fontSize: '0.92rem',
+                  fontWeight: 500,
+                  color: isActive('/submissions') ? 'var(--text-primary)' : 'var(--text-secondary)',
+                  backgroundColor: isActive('/submissions') ? 'rgba(255, 255, 255, 0.08)' : 'transparent',
+                  transition: 'all var(--transition-fast)',
+                }}
+              >
+                Submissions
+              </Link>
+              <Link
+                to="/progress"
+                style={{
+                  padding: '8px 16px',
+                  borderRadius: 'var(--radius-sm)',
+                  fontSize: '0.92rem',
+                  fontWeight: 500,
+                  color: isActive('/progress') ? 'var(--text-primary)' : 'var(--text-secondary)',
+                  backgroundColor: isActive('/progress') ? 'rgba(255, 255, 255, 0.08)' : 'transparent',
+                  transition: 'all var(--transition-fast)',
+                }}
+              >
+                Progress
+              </Link>
+              <Link
                 to="/profile"
                 style={{
                   padding: '8px 16px',

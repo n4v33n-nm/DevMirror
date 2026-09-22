@@ -22,12 +22,31 @@ public interface ProblemService {
     List<ProblemResponse> getProblems(Difficulty difficulty, Category category);
 
     /**
+     * Retrieve all available coding problems with optional filtering, populating solved status for userEmail.
+     *
+     * @param difficulty optional filter for difficulty
+     * @param category   optional filter for category
+     * @param userEmail  authenticated user email or null
+     * @return list of problem response DTOs
+     */
+    List<ProblemResponse> getProblems(Difficulty difficulty, Category category, String userEmail);
+
+    /**
      * Retrieve a specific coding problem by its ID.
      *
      * @param id problem identifier
      * @return problem details DTO
      */
     ProblemResponse getProblemById(Long id);
+
+    /**
+     * Retrieve a specific coding problem by its ID, populating solved status for userEmail.
+     *
+     * @param id        problem identifier
+     * @param userEmail authenticated user email or null
+     * @return problem details DTO
+     */
+    ProblemResponse getProblemById(Long id, String userEmail);
 
     /**
      * Retrieves public (sample) test cases for a problem.

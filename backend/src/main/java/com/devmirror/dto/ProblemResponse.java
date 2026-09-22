@@ -19,6 +19,7 @@ public class ProblemResponse {
     private String supportedLanguage;
     private String starterCode;
     private String constraints;
+    private Boolean solved = false;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
 
@@ -148,5 +149,13 @@ public class ProblemResponse {
 
     public void setUpdatedAt(LocalDateTime updatedAt) {
         this.updatedAt = updatedAt;
+    }
+
+    public Boolean getSolved() {
+        return solved != null && solved;
+    }
+
+    public void setSolved(Boolean solved) {
+        this.solved = solved;
     }
 }

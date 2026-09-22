@@ -5,6 +5,7 @@ import com.devmirror.entity.Problem;
 import com.devmirror.entity.User;
 import com.devmirror.repository.DeveloperProfileRepository;
 import com.devmirror.repository.ProblemRepository;
+import com.devmirror.repository.SubmissionRepository;
 import com.devmirror.repository.UserRepository;
 import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.BeforeEach;
@@ -48,15 +49,20 @@ class ProblemControllerTest {
     private DeveloperProfileRepository developerProfileRepository;
 
     @Autowired
+    private SubmissionRepository submissionRepository;
+
+    @Autowired
     private UserRepository userRepository;
 
     @Autowired
     private PasswordEncoder passwordEncoder;
 
     private String validJwtToken;
+    private User testUser;
 
     @BeforeEach
     void setUp() throws Exception {
+        submissionRepository.deleteAll();
         developerProfileRepository.deleteAll();
         userRepository.deleteAll();
 
@@ -69,8 +75,8 @@ class ProblemControllerTest {
     }
 
     private String obtainTestJwtToken() throws Exception {
-        User user = new User("Test Dev", "test.problems@example.com", passwordEncoder.encode("Password123!"));
-        userRepository.save(user);
+        testUser = new User("Test Dev", "test.problems@example.com", passwordEncoder.encode("Password123!"));
+        testUser = userRepository.save(testUser);
 
         String loginPayload = """
                 {
@@ -273,5 +279,35 @@ class ProblemControllerTest {
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.status").value(401));
     }
+
+    @Test
+    @DisplayName("GET /api/problems: Populates solved status based on user's accepted submissions")
+    void getProblems_withAcceptedSubmission_reflectsSolvedStatus() throws Exception {
+        List<Problem> problems = problemRepository.findAll();
+        Problem targetProblem = problems.get(0);
+
+        // Initially solved is false
+        mockMvc.perform(get("/api/problems")
+                        .header("Authorization", "Bearer " + validJwtToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].solved").value(false));
+
+        // Create accepted submission
+        com.devmirror.entity.Submission sub = new com.devmirror.entity.Submission(testUser, targetProblem, "JAVA", "code");
+        sub.setStatus(com.devmirror.entity.SubmissionStatus.ACCEPTED);
+        submissionRepository.save(sub);
+
+        // Now targetProblem is solved: true
+        mockMvc.perform(get("/api/problems")
+                        .header("Authorization", "Bearer " + validJwtToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].solved").value(true));
+
+        mockMvc.perform(get("/api/problems/" + targetProblem.getId())
+                        .header("Authorization", "Bearer " + validJwtToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.solved").value(true));
+    }
 }
+
 

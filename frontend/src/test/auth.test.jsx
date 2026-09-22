@@ -20,6 +20,29 @@ vi.mock('../services/authService', () => ({
   },
 }))
 
+// Mock progressService for DashboardPage
+vi.mock('../services/progressService', () => ({
+  default: {
+    getUserProgress: vi.fn().mockResolvedValue({
+      totalSolved: 0,
+      totalProblems: 5,
+      acceptanceRate: 0.0,
+      totalSubmissions: 0,
+      acceptedSubmissions: 0,
+      easySolved: 0,
+      easyTotal: 4,
+      mediumSolved: 0,
+      mediumTotal: 1,
+      hardSolved: 0,
+      hardTotal: 0,
+      categoryProgress: [],
+      recentSubmissions: [],
+      recentSolvedProblems: [],
+      currentStreak: 0,
+    }),
+  },
+}))
+
 describe('Phase 9.1 — Frontend Authentication Test Suite', () => {
   beforeEach(() => {
     vi.clearAllMocks()

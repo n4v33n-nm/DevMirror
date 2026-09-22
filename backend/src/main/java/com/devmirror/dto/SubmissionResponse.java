@@ -16,6 +16,7 @@ public class SubmissionResponse {
     private Long id;
     private Long submissionId;
     private Long problemId;
+    private String problemTitle;
     private String language;
     private SubmissionStatus status;
     private Long executionTimeMs;
@@ -23,6 +24,7 @@ public class SubmissionResponse {
     private LocalDateTime submittedAt;
     private Integer passedTests;
     private Integer totalTests;
+    private String code;
     private List<SubmissionTestCaseResultResponse> testResults = new ArrayList<>();
 
     public SubmissionResponse() {
@@ -79,7 +81,7 @@ public class SubmissionResponse {
         if (submission == null) {
             return null;
         }
-        return new SubmissionResponse(
+        SubmissionResponse response = new SubmissionResponse(
                 submission.getId(),
                 submission.getProblem() != null ? submission.getProblem().getId() : null,
                 submission.getLanguage(),
@@ -88,6 +90,11 @@ public class SubmissionResponse {
                 submission.getMemoryUsedKb(),
                 submission.getSubmittedAt()
         );
+        if (submission.getProblem() != null) {
+            response.setProblemTitle(submission.getProblem().getTitle());
+        }
+        response.setCode(submission.getSourceCode());
+        return response;
     }
 
     /**
@@ -102,7 +109,7 @@ public class SubmissionResponse {
         if (submission == null) {
             return null;
         }
-        return new SubmissionResponse(
+        SubmissionResponse response = new SubmissionResponse(
                 submission.getId(),
                 submission.getProblem() != null ? submission.getProblem().getId() : null,
                 submission.getLanguage(),
@@ -114,6 +121,11 @@ public class SubmissionResponse {
                 totalTests,
                 testResults
         );
+        if (submission.getProblem() != null) {
+            response.setProblemTitle(submission.getProblem().getTitle());
+        }
+        response.setCode(submission.getSourceCode());
+        return response;
     }
 
     public Long getId() {
@@ -206,5 +218,21 @@ public class SubmissionResponse {
 
     public void setTestResults(List<SubmissionTestCaseResultResponse> testResults) {
         this.testResults = testResults != null ? testResults : new ArrayList<>();
+    }
+
+    public String getProblemTitle() {
+        return problemTitle;
+    }
+
+    public void setProblemTitle(String problemTitle) {
+        this.problemTitle = problemTitle;
+    }
+
+    public String getCode() {
+        return code;
+    }
+
+    public void setCode(String code) {
+        this.code = code;
     }
 }

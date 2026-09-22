@@ -37,6 +37,11 @@ public class ExecutionProperties {
     private int maxSourceSize = 65536;
 
     /**
+     * Maximum allowed custom test input size in characters/bytes. Default is 64 KB (65536).
+     */
+    private int maxInputSize = 65536;
+
+    /**
      * Maximum output capture size in bytes for stdout/stderr to prevent memory and disk exhaustion.
      * Default is 1 MB (1048576).
      */
@@ -90,6 +95,14 @@ public class ExecutionProperties {
 
     public void setMaxSourceSize(int maxSourceSize) {
         this.maxSourceSize = maxSourceSize;
+    }
+
+    public int getMaxInputSize() {
+        return maxInputSize;
+    }
+
+    public void setMaxInputSize(int maxInputSize) {
+        this.maxInputSize = maxInputSize;
     }
 
     public int getMaxOutputSize() {

@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.security.Principal;
 import java.util.List;
 
 /**
@@ -33,26 +34,34 @@ public class ProblemController {
      *
      * @param difficulty optional filter for difficulty (EASY, MEDIUM, HARD)
      * @param category   optional filter for category (ARRAY, STRING, etc.)
+     * @param principal  authenticated user principal (optional)
      * @return list of coding problems matching criteria
      */
     @GetMapping
     public ResponseEntity<List<ProblemResponse>> getProblems(
             @RequestParam(required = false) Difficulty difficulty,
-            @RequestParam(required = false) Category category
+            @RequestParam(required = false) Category category,
+            Principal principal
     ) {
-        List<ProblemResponse> problems = problemService.getProblems(difficulty, category);
+        String userEmail = principal != null ? principal.getName() : null;
+        List<ProblemResponse> problems = problemService.getProblems(difficulty, category, userEmail);
         return ResponseEntity.ok(problems);
     }
 
     /**
      * Retrieve a specific coding problem by its ID.
      *
-     * @param id problem identifier
+     * @param id        problem identifier
+     * @param principal authenticated user principal (optional)
      * @return problem details
      */
     @GetMapping("/{id}")
-    public ResponseEntity<ProblemResponse> getProblemById(@PathVariable Long id) {
-        ProblemResponse problem = problemService.getProblemById(id);
+    public ResponseEntity<ProblemResponse> getProblemById(
+            @PathVariable Long id,
+            Principal principal
+    ) {
+        String userEmail = principal != null ? principal.getName() : null;
+        ProblemResponse problem = problemService.getProblemById(id, userEmail);
         return ResponseEntity.ok(problem);
     }
 

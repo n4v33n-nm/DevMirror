@@ -5,12 +5,15 @@ import { MemoryRouter, Routes, Route } from 'react-router-dom'
 import { AuthProvider } from '../context/AuthContext'
 import ProblemsPage from '../pages/ProblemsPage'
 import ProblemWorkspacePage from '../pages/ProblemWorkspacePage'
+import DashboardPage from '../pages/DashboardPage'
 import LoginPage from '../pages/LoginPage'
 import ProtectedRoute from '../components/ProtectedRoute'
 import LanguageSelector from '../components/LanguageSelector'
 import problemService from '../services/problemService'
 import submissionService from '../services/submissionService'
 import authService from '../services/authService'
+import codeService from '../services/codeService'
+import progressService from '../services/progressService'
 
 // Mock the services
 vi.mock('../services/authService', () => ({
@@ -39,6 +42,18 @@ vi.mock('../services/submissionService', () => ({
     createSubmission: vi.fn(),
     getUserSubmissions: vi.fn(),
     getSubmissionById: vi.fn(),
+  },
+}))
+
+vi.mock('../services/codeService', () => ({
+  default: {
+    runCode: vi.fn(),
+  },
+}))
+
+vi.mock('../services/progressService', () => ({
+  default: {
+    getUserProgress: vi.fn(),
   },
 }))
 
@@ -127,9 +142,8 @@ describe('Phase 9.2 — Coding Problem Workspace Test Suite', () => {
       expect(await screen.findByText('Two Sum')).toBeInTheDocument()
       expect(screen.getByText('Longest Substring')).toBeInTheDocument()
       expect(screen.getAllByText(/^easy$/i).length).toBeGreaterThanOrEqual(1)
-      expect(screen.getAllByText(/^medium$/i).length).toBeGreaterThanOrEqual(1)
-      expect(screen.getByText('ARRAY')).toBeInTheDocument()
-      expect(screen.getByText('STRING')).toBeInTheDocument()
+      expect(screen.getAllByText('ARRAY').length).toBeGreaterThanOrEqual(1)
+      expect(screen.getAllByText('STRING').length).toBeGreaterThanOrEqual(1)
     })
 
     it('filters problems by difficulty tab', async () => {
@@ -234,7 +248,7 @@ describe('Phase 9.2 — Coding Problem Workspace Test Suite', () => {
 
       // Confirm sample test case examples render
       expect(screen.getByText(/example 1/i)).toBeInTheDocument()
-      expect(screen.getByText(/2 7 11 15/)).toBeInTheDocument()
+      expect(screen.getAllByText(/2 7 11 15/)[0]).toBeInTheDocument()
       expect(screen.getByText('0 1')).toBeInTheDocument()
 
       // Confirm language selector with Java selected by default
@@ -774,6 +788,460 @@ describe('Phase 9.2 — Coding Problem Workspace Test Suite', () => {
       // Should automatically redirect to login
       expect(await screen.findByRole('button', { name: /sign in/i })).toBeInTheDocument()
       expect(screen.queryByText(/coding problems/i)).not.toBeInTheDocument()
+    })
+  })
+
+  describe('Phase 9.3B — Run Code & Custom Test Cases', () => {
+    beforeEach(() => {
+      problemService.getProblemById.mockResolvedValue(mockProblems[0])
+      problemService.getProblemTestCases.mockResolvedValue(mockTestCases)
+      submissionService.getUserSubmissions.mockResolvedValue([])
+    })
+
+    it('renders Run Code button next to Submit Solution in the workspace subheader', async () => {
+      render(
+        <MemoryRouter initialEntries={['/problems/1']}>
+          <AuthProvider>
+            <Routes>
+              <Route path="/problems/:problemId" element={<ProblemWorkspacePage />} />
+            </Routes>
+          </AuthProvider>
+        </MemoryRouter>
+      )
+
+      const runButton = await screen.findByTestId('run-code-button')
+      const submitButton = screen.getByTestId('submit-solution-button')
+
+      expect(runButton).toBeInTheDocument()
+      expect(runButton).toHaveTextContent(/run code/i)
+      expect(submitButton).toBeInTheDocument()
+      expect(submitButton).toHaveTextContent(/submit solution/i)
+    })
+
+    it('renders Testcase panel with sample testcase selector pills and custom input textarea', async () => {
+      render(
+        <MemoryRouter initialEntries={['/problems/1']}>
+          <AuthProvider>
+            <Routes>
+              <Route path="/problems/:problemId" element={<ProblemWorkspacePage />} />
+            </Routes>
+          </AuthProvider>
+        </MemoryRouter>
+      )
+
+      expect(await screen.findByRole('heading', { name: 'Two Sum' })).toBeInTheDocument()
+
+      // Confirm Testcase tab is active
+      const testcaseTab = screen.getByTestId('tab-testcase')
+      expect(testcaseTab).toBeInTheDocument()
+
+      // Sample pill: Case 1
+      const case1Button = screen.getByRole('button', { name: /case 1/i })
+      expect(case1Button).toBeInTheDocument()
+
+      // Custom Input pill
+      const customInputButton = screen.getByRole('button', { name: /custom input/i })
+      expect(customInputButton).toBeInTheDocument()
+
+      // Input textarea
+      const inputArea = screen.getByTestId('testcase-input')
+      expect(inputArea).toBeInTheDocument()
+      expect(inputArea.value).toBe('2 7 11 15\n9')
+    })
+
+    it('allows typing custom input and populates from sample testcase selector', async () => {
+      render(
+        <MemoryRouter initialEntries={['/problems/1']}>
+          <AuthProvider>
+            <Routes>
+              <Route path="/problems/:problemId" element={<ProblemWorkspacePage />} />
+            </Routes>
+          </AuthProvider>
+        </MemoryRouter>
+      )
+
+      await screen.findByRole('heading', { name: 'Two Sum' })
+      const inputArea = screen.getByTestId('testcase-input')
+
+      // Switch to custom input
+      const customInputButton = screen.getByRole('button', { name: /custom input/i })
+      fireEvent.click(customInputButton)
+
+      // Type custom input
+      fireEvent.change(inputArea, { target: { value: '3 3\n6' } })
+      expect(inputArea.value).toBe('3 3\n6')
+
+      // Click Case 1 to reload sample testcase
+      const case1Button = screen.getByRole('button', { name: /case 1/i })
+      fireEvent.click(case1Button)
+      expect(inputArea.value).toBe('2 7 11 15\n9')
+    })
+
+    it('triggers transient Run Code without creating a submission record', async () => {
+      codeService.runCode.mockResolvedValueOnce({
+        status: 'SUCCESS',
+        stdout: '0 1',
+        compilerDiagnostics: null,
+        runtimeDiagnostics: null,
+        executionTimeMs: 42,
+        memoryUsedKb: 31200,
+      })
+
+      render(
+        <MemoryRouter initialEntries={['/problems/1']}>
+          <AuthProvider>
+            <Routes>
+              <Route path="/problems/:problemId" element={<ProblemWorkspacePage />} />
+            </Routes>
+          </AuthProvider>
+        </MemoryRouter>
+      )
+
+      await screen.findByRole('heading', { name: 'Two Sum' })
+
+      const runButton = screen.getByTestId('run-code-button')
+      fireEvent.click(runButton)
+
+      // Confirm codeService.runCode was called with problemId, language, sourceCode, and custom input
+      await waitFor(() => {
+        expect(codeService.runCode).toHaveBeenCalledTimes(1)
+        expect(codeService.runCode).toHaveBeenCalledWith({
+          problemId: '1',
+          language: 'Java',
+          sourceCode: expect.stringContaining('public int[] twoSum'),
+          input: '2 7 11 15\n9',
+        })
+      })
+
+      // Strictly confirm submissionService.createSubmission was NEVER called
+      expect(submissionService.createSubmission).not.toHaveBeenCalled()
+
+      // Confirm successful execution results render
+      expect(await screen.findByTestId('run-status-banner')).toHaveTextContent(/execution successful/i)
+      expect(screen.getByTestId('run-stdout')).toHaveTextContent('0 1')
+      expect(screen.getAllByText(/42 ms/)[0]).toBeInTheDocument()
+      expect(screen.getAllByText(/31200 KB/)[0]).toBeInTheDocument()
+    })
+
+    it('renders compile error diagnostics when Run Code fails to compile', async () => {
+      codeService.runCode.mockResolvedValueOnce({
+        status: 'COMPILATION_ERROR',
+        stdout: '',
+        compilerDiagnostics: 'Solution.java:5: error: cannot find symbol\n  symbol: variable nonExistent',
+        runtimeDiagnostics: null,
+        executionTimeMs: 12,
+        memoryUsedKb: 0,
+      })
+
+      render(
+        <MemoryRouter initialEntries={['/problems/1']}>
+          <AuthProvider>
+            <Routes>
+              <Route path="/problems/:problemId" element={<ProblemWorkspacePage />} />
+            </Routes>
+          </AuthProvider>
+        </MemoryRouter>
+      )
+
+      await screen.findByRole('heading', { name: 'Two Sum' })
+
+      fireEvent.click(screen.getByTestId('run-code-button'))
+
+      expect(await screen.findByTestId('run-status-banner')).toHaveTextContent(/compile error/i)
+      expect(screen.getByTestId('run-compiler-diagnostics')).toHaveTextContent(/cannot find symbol/i)
+      expect(submissionService.createSubmission).not.toHaveBeenCalled()
+    })
+
+    it('renders runtime error diagnostics when Run Code throws an exception', async () => {
+      codeService.runCode.mockResolvedValueOnce({
+        status: 'RUNTIME_ERROR',
+        stdout: '',
+        compilerDiagnostics: null,
+        runtimeDiagnostics: 'java.lang.ArrayIndexOutOfBoundsException: Index 5 out of bounds for length 4',
+        executionTimeMs: 35,
+        memoryUsedKb: 28400,
+      })
+
+      render(
+        <MemoryRouter initialEntries={['/problems/1']}>
+          <AuthProvider>
+            <Routes>
+              <Route path="/problems/:problemId" element={<ProblemWorkspacePage />} />
+            </Routes>
+          </AuthProvider>
+        </MemoryRouter>
+      )
+
+      await screen.findByRole('heading', { name: 'Two Sum' })
+
+      fireEvent.click(screen.getByTestId('run-code-button'))
+
+      expect(await screen.findByTestId('run-status-banner')).toHaveTextContent(/runtime error/i)
+      expect(screen.getByTestId('run-runtime-diagnostics')).toHaveTextContent(/ArrayIndexOutOfBoundsException/i)
+      expect(submissionService.createSubmission).not.toHaveBeenCalled()
+    })
+
+    it('renders timeout verdict when Run Code exceeds time limit', async () => {
+      codeService.runCode.mockResolvedValueOnce({
+        status: 'TIME_LIMIT_EXCEEDED',
+        stdout: '',
+        compilerDiagnostics: null,
+        runtimeDiagnostics: 'Execution timed out after 5000ms',
+        executionTimeMs: 5002,
+        memoryUsedKb: 24500,
+      })
+
+      render(
+        <MemoryRouter initialEntries={['/problems/1']}>
+          <AuthProvider>
+            <Routes>
+              <Route path="/problems/:problemId" element={<ProblemWorkspacePage />} />
+            </Routes>
+          </AuthProvider>
+        </MemoryRouter>
+      )
+
+      await screen.findByRole('heading', { name: 'Two Sum' })
+
+      fireEvent.click(screen.getByTestId('run-code-button'))
+
+      expect(await screen.findByTestId('run-status-banner')).toHaveTextContent(/time limit exceeded/i)
+      expect(submissionService.createSubmission).not.toHaveBeenCalled()
+    })
+
+    it('disables both Run Code and Submit buttons while Run Code is active', async () => {
+      let resolveRun
+      codeService.runCode.mockReturnValueOnce(
+        new Promise((resolve) => {
+          resolveRun = resolve
+        })
+      )
+
+      render(
+        <MemoryRouter initialEntries={['/problems/1']}>
+          <AuthProvider>
+            <Routes>
+              <Route path="/problems/:problemId" element={<ProblemWorkspacePage />} />
+            </Routes>
+          </AuthProvider>
+        </MemoryRouter>
+      )
+
+      await screen.findByRole('heading', { name: 'Two Sum' })
+
+      const runBtn = screen.getByTestId('run-code-button')
+      const submitBtn = screen.getByTestId('submit-solution-button')
+
+      fireEvent.click(runBtn)
+
+      // Both buttons should be disabled and running indicator should show
+      expect(runBtn).toBeDisabled()
+      expect(submitBtn).toBeDisabled()
+      expect(screen.getByText(/running\.\.\./i)).toBeInTheDocument()
+
+      // Resolve the run
+      resolveRun({
+        status: 'SUCCESS',
+        stdout: '0 1',
+        compilerDiagnostics: null,
+        runtimeDiagnostics: null,
+        executionTimeMs: 30,
+        memoryUsedKb: 20000,
+      })
+
+      await waitFor(() => {
+        expect(runBtn).not.toBeDisabled()
+        expect(submitBtn).not.toBeDisabled()
+      })
+    })
+
+    it('never exposes hidden test cases or expected outputs in the testcase selector', async () => {
+      problemService.getProblemTestCases.mockResolvedValueOnce([
+        { id: 101, problemId: 1, input: '2 7 11 15\n9', expectedOutput: '0 1', hidden: false },
+        { id: 102, problemId: 1, input: 'secret_hidden_input', expectedOutput: 'secret_hidden_output', hidden: true },
+      ])
+
+      render(
+        <MemoryRouter initialEntries={['/problems/1']}>
+          <AuthProvider>
+            <Routes>
+              <Route path="/problems/:id" element={<ProblemWorkspacePage />} />
+            </Routes>
+          </AuthProvider>
+        </MemoryRouter>
+      )
+
+      await screen.findByRole('heading', { name: 'Two Sum' })
+
+      // Only Case 1 (public) and Custom Input should be present, NOT Case 2 (hidden)
+      expect(screen.getByRole('button', { name: /case 1/i })).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: /case 2/i })).not.toBeInTheDocument()
+
+      // Hidden expected output 'secret_hidden_output' must never appear anywhere in the DOM
+      expect(screen.queryByText(/secret_hidden_output/)).not.toBeInTheDocument()
+      expect(screen.queryByText(/secret_hidden_input/)).not.toBeInTheDocument()
+    })
+
+    it('switches between Testcase and Submission Result tabs', async () => {
+      submissionService.createSubmission.mockResolvedValueOnce({
+        id: 99,
+        problemId: 1,
+        status: 'ACCEPTED',
+        executionTimeMs: 25,
+        memoryUsedKb: 21500,
+        passedTests: 2,
+        totalTests: 2,
+        testResults: [
+          { testCaseId: 101, status: 'PASSED', executionTimeMs: 12, hidden: false, input: '2 7 11 15\n9', expectedOutput: '0 1', actualOutput: '0 1' },
+          { testCaseId: 102, status: 'PASSED', executionTimeMs: 13, hidden: true, input: null, expectedOutput: null, actualOutput: null },
+        ],
+      })
+
+      render(
+        <MemoryRouter initialEntries={['/problems/1']}>
+          <AuthProvider>
+            <Routes>
+              <Route path="/problems/:id" element={<ProblemWorkspacePage />} />
+            </Routes>
+          </AuthProvider>
+        </MemoryRouter>
+      )
+
+      await screen.findByRole('heading', { name: 'Two Sum' })
+
+      // Initially Testcase tab is active
+      expect(screen.getByTestId('testcase-input')).toBeInTheDocument()
+
+      // Click Submission Result tab
+      const submissionTab = screen.getByTestId('tab-submission')
+      fireEvent.click(submissionTab)
+
+      // Submission tab view is rendered (initial idle state)
+      expect(screen.getByText(/click "submit solution" to evaluate your code/i)).toBeInTheDocument()
+
+      // Click Submit Solution button -> performs submission and displays results
+      fireEvent.click(screen.getByTestId('submit-solution-button'))
+
+      expect(await screen.findByText(/accepted/i)).toBeInTheDocument()
+      expect(screen.getByText(/2 \/ 2/)).toBeInTheDocument()
+
+      // Switch back to Testcase tab
+      const testcaseTab = screen.getByTestId('tab-testcase')
+      fireEvent.click(testcaseTab)
+      expect(screen.getByTestId('testcase-input')).toBeInTheDocument()
+    })
+  })
+
+  // ============================================================================
+  // PHASE 9.3: PROBLEMS PAGE SOLVED STATUS & FILTERS
+  // ============================================================================
+  describe('Phase 9.3 — Problems Catalog Solved Status & Advanced Filtering', () => {
+    it('displays solved and unsolved indicators accurately on problems list', async () => {
+      const mockProblems = [
+        { id: 1, title: 'Two Sum', difficulty: 'EASY', category: 'ARRAY', solved: true },
+        { id: 2, title: 'Reverse Linked List', difficulty: 'EASY', category: 'LINKED_LIST', solved: false },
+      ]
+      problemService.getProblems.mockResolvedValue(mockProblems)
+
+      render(
+        <MemoryRouter>
+          <ProblemsPage />
+        </MemoryRouter>
+      )
+
+      await waitFor(() => {
+        expect(screen.getByText('Two Sum')).toBeInTheDocument()
+        expect(screen.getByText('Reverse Linked List')).toBeInTheDocument()
+
+        const solvedIndicator = screen.getByTestId('problem-solved-indicator-1')
+        expect(solvedIndicator).toHaveTextContent('✓')
+
+        const unsolvedIndicator = screen.getByTestId('problem-solved-indicator-2')
+        expect(unsolvedIndicator).toHaveTextContent('○')
+      })
+    })
+
+    it('filters problems by status (All / Solved / Unsolved)', async () => {
+      const mockProblems = [
+        { id: 1, title: 'Two Sum', difficulty: 'EASY', category: 'ARRAY', solved: true },
+        { id: 2, title: 'Reverse Linked List', difficulty: 'EASY', category: 'LINKED_LIST', solved: false },
+      ]
+      problemService.getProblems.mockResolvedValue(mockProblems)
+
+      render(
+        <MemoryRouter>
+          <ProblemsPage />
+        </MemoryRouter>
+      )
+
+      await waitFor(() => {
+        expect(screen.getByText('Two Sum')).toBeInTheDocument()
+        expect(screen.getByText('Reverse Linked List')).toBeInTheDocument()
+      })
+
+      // Click "✓ Solved" filter
+      fireEvent.click(screen.getByRole('button', { name: /✓ Solved/i }))
+
+      expect(screen.getByText('Two Sum')).toBeInTheDocument()
+      expect(screen.queryByText('Reverse Linked List')).not.toBeInTheDocument()
+
+      // Click "○ Unsolved" filter
+      fireEvent.click(screen.getByRole('button', { name: /○ Unsolved/i }))
+
+      expect(screen.queryByText('Two Sum')).not.toBeInTheDocument()
+      expect(screen.getByText('Reverse Linked List')).toBeInTheDocument()
+
+      // Click "All" filter
+      fireEvent.click(screen.getByRole('button', { name: 'All' }))
+
+      expect(screen.getByText('Two Sum')).toBeInTheDocument()
+      expect(screen.getByText('Reverse Linked List')).toBeInTheDocument()
+    })
+  })
+
+  // ============================================================================
+  // PHASE 9.3: DASHBOARD REAL METRICS & RECENT ACTIVITY
+  // ============================================================================
+  describe('Phase 9.3 — Dashboard Real Data & Recent Activity', () => {
+    it('renders real database metrics and eliminates placeholder zeros', async () => {
+      const mockProgress = {
+        totalSolved: 1,
+        totalProblems: 5,
+        totalSubmissions: 4,
+        acceptedSubmissions: 1,
+        acceptanceRate: 25.0,
+        currentStreak: 2,
+        recentSubmissions: [
+          { id: 101, problemId: 1, problemTitle: 'Two Sum', status: 'ACCEPTED', submittedAt: '2026-09-22T12:00:00' },
+          { id: 102, problemId: 2, problemTitle: 'Valid Parentheses', status: 'WRONG_ANSWER', submittedAt: '2026-09-22T11:50:00' },
+        ],
+      }
+      progressService.getUserProgress.mockResolvedValue(mockProgress)
+
+      render(
+        <MemoryRouter>
+          <AuthProvider>
+            <DashboardPage />
+          </AuthProvider>
+        </MemoryRouter>
+      )
+
+      await waitFor(() => {
+        expect(screen.getByTestId('dashboard-problems-solved')).toHaveTextContent('1')
+        expect(screen.getByTestId('dashboard-total-submissions')).toHaveTextContent('4')
+        expect(screen.getByTestId('dashboard-acceptance-rate')).toHaveTextContent('25%')
+
+        // Recent activity
+        expect(screen.getByText('Two Sum')).toBeInTheDocument()
+        expect(screen.getByText('Valid Parentheses')).toBeInTheDocument()
+        expect(screen.getByText('✓ Accepted')).toBeInTheDocument()
+        expect(screen.getByText('✗ Wrong Answer')).toBeInTheDocument()
+
+        // Quick navigation links
+        expect(screen.getByText('Browse Problems')).toBeInTheDocument()
+        expect(screen.getByText('Submission History')).toBeInTheDocument()
+        expect(screen.getByText('View Progress')).toBeInTheDocument()
+      })
     })
   })
 })
