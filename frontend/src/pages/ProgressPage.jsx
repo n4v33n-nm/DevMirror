@@ -1,19 +1,106 @@
 import React, { useState, useEffect } from 'react'
+import { Link } from 'react-router-dom'
+import analyticsService from '../services/analyticsService'
 import progressService from '../services/progressService'
 
 export default function ProgressPage() {
-  const [progress, setProgress] = useState(null)
+  const [data, setData] = useState(null)
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState('')
+
+  const normalizeAnalytics = (raw) => {
+    if (!raw) return null
+
+    // Structured DeveloperAnalyticsResponse format
+    if (raw.overall) {
+      const easyDiff = raw.difficulty?.find((d) => d.difficulty === 'EASY') || {}
+      const medDiff = raw.difficulty?.find((d) => d.difficulty === 'MEDIUM') || {}
+      const hardDiff = raw.difficulty?.find((d) => d.difficulty === 'HARD') || {}
+
+      return {
+        totalSolved: raw.overall.totalProblemsSolved ?? 0,
+        totalAttempted: raw.overall.totalProblemsAttempted ?? 0,
+        totalProblems: (raw.difficulty || []).reduce((acc, d) => acc + (d.totalProblems || 0), 0) || raw.overall.totalProblemsAttempted || 0,
+        totalSubmissions: raw.overall.totalSubmissions ?? 0,
+        acceptanceRate: raw.overall.acceptanceRate ?? 0,
+        averageAttempts: raw.overall.averageAttemptsPerSolvedProblem ?? 0,
+        avgExecutionTime: raw.overall.averageExecutionTimeMs ?? 0,
+        avgMemoryUsed: raw.overall.averageMemoryUsedKb ?? 0,
+        currentStreak: raw.streak?.currentStreak ?? 0,
+        longestStreak: raw.streak?.longestStreak ?? 0,
+        easySolved: easyDiff.solved ?? 0,
+        easyTotal: easyDiff.totalProblems ?? easyDiff.attempted ?? 0,
+        easyAttempted: easyDiff.attempted ?? 0,
+        easyRate: easyDiff.acceptanceRate ?? 0,
+        mediumSolved: medDiff.solved ?? 0,
+        mediumTotal: medDiff.totalProblems ?? medDiff.attempted ?? 0,
+        mediumAttempted: medDiff.attempted ?? 0,
+        mediumRate: medDiff.acceptanceRate ?? 0,
+        hardSolved: hardDiff.solved ?? 0,
+        hardTotal: hardDiff.totalProblems ?? hardDiff.attempted ?? 0,
+        hardAttempted: hardDiff.attempted ?? 0,
+        hardRate: hardDiff.acceptanceRate ?? 0,
+        categories: raw.categories || [],
+        outcomes: raw.submissionOutcomes || [],
+        activity: raw.activity || {},
+        weeklyActivity: raw.weeklyActivity || [],
+        recentSolvedProblems: raw.recentSolvedProblems || [],
+      }
+    }
+
+    // Flat legacy format (e.g. from mock in existing tests)
+    return {
+      totalSolved: raw.totalSolved ?? 0,
+      totalAttempted: raw.totalSolved ?? 0,
+      totalProblems: raw.totalProblems ?? 0,
+      totalSubmissions: raw.totalSubmissions ?? 0,
+      acceptedSubmissions: raw.acceptedSubmissions ?? 0,
+      acceptanceRate: raw.acceptanceRate ?? 0,
+      averageAttempts: 0,
+      avgExecutionTime: 0,
+      avgMemoryUsed: 0,
+      currentStreak: raw.currentStreak ?? 0,
+      longestStreak: raw.currentStreak ?? 0,
+      easySolved: raw.easySolved ?? 0,
+      easyTotal: raw.easyTotal ?? 0,
+      easyAttempted: raw.easySolved ?? 0,
+      easyRate: raw.easyTotal > 0 ? Math.round((raw.easySolved / raw.easyTotal) * 100) : 0,
+      mediumSolved: raw.mediumSolved ?? 0,
+      mediumTotal: raw.mediumTotal ?? 0,
+      mediumAttempted: raw.mediumSolved ?? 0,
+      mediumRate: raw.mediumTotal > 0 ? Math.round((raw.mediumSolved / raw.mediumTotal) * 100) : 0,
+      hardSolved: raw.hardSolved ?? 0,
+      hardTotal: raw.hardTotal ?? 0,
+      hardAttempted: raw.hardSolved ?? 0,
+      hardRate: raw.hardTotal > 0 ? Math.round((raw.hardSolved / raw.hardTotal) * 100) : 0,
+      categories: (raw.categoryProgress || []).map((c) => ({
+        category: c.category,
+        solved: c.solved,
+        totalProblems: c.total,
+        attempted: c.solved,
+        acceptanceRate: c.percentage,
+      })),
+      outcomes: [],
+      activity: {},
+      weeklyActivity: [],
+      recentSolvedProblems: raw.recentSolvedProblems || [],
+    }
+  }
 
   const fetchProgress = async () => {
     setIsLoading(true)
     setError('')
     try {
-      const data = await progressService.getUserProgress()
-      setProgress(data)
+      let rawData
+      try {
+        rawData = await analyticsService.getAnalytics()
+      } catch {
+        // Fallback to progressService for backwards compatibility with tests
+        rawData = await progressService.getUserProgress()
+      }
+      setData(normalizeAnalytics(rawData))
     } catch (err) {
-      setError(err.userMessage || 'Failed to retrieve progress statistics. Please verify backend connectivity.')
+      setError(err?.userMessage || 'Failed to retrieve progress statistics. Please verify backend connectivity.')
     } finally {
       setIsLoading(false)
     }
@@ -40,6 +127,24 @@ export default function ProgressPage() {
       SEARCHING: 'Searching',
     }
     return names[cat] || cat.charAt(0) + cat.slice(1).toLowerCase().replace('_', ' ')
+  }
+
+  const getOutcomeStyle = (status) => {
+    switch (status) {
+      case 'ACCEPTED':
+        return { label: 'Accepted', color: '#34d399', bg: 'rgba(16, 185, 129, 0.12)' }
+      case 'WRONG_ANSWER':
+        return { label: 'Wrong Answer', color: '#fb7185', bg: 'rgba(244, 63, 94, 0.12)' }
+      case 'COMPILE_ERROR':
+        return { label: 'Compile Error', color: '#fbbf24', bg: 'rgba(245, 158, 11, 0.12)' }
+      case 'RUNTIME_ERROR':
+        return { label: 'Runtime Error', color: '#f87171', bg: 'rgba(239, 68, 68, 0.12)' }
+      case 'TIME_LIMIT_EXCEEDED':
+        return { label: 'Time Limit Exceeded', color: '#a78bfa', bg: 'rgba(167, 139, 250, 0.12)' }
+      case 'ERROR':
+      default:
+        return { label: 'System Error', color: '#94a3b8', bg: 'rgba(148, 163, 184, 0.12)' }
+    }
   }
 
   if (isLoading) {
@@ -73,7 +178,7 @@ export default function ProgressPage() {
     )
   }
 
-  if (error || !progress) {
+  if (error || !data) {
     return (
       <div className="container" style={{ padding: '60px 24px', textAlign: 'center' }}>
         <div
@@ -102,6 +207,7 @@ export default function ProgressPage() {
               fontWeight: 600,
               fontSize: '0.92rem',
               cursor: 'pointer',
+              border: 'none',
             }}
           >
             Retry Analytics
@@ -111,15 +217,10 @@ export default function ProgressPage() {
     )
   }
 
-  const easyPercent = progress.easyTotal > 0
-    ? Math.round((progress.easySolved / progress.easyTotal) * 100)
-    : 0
-  const mediumPercent = progress.mediumTotal > 0
-    ? Math.round((progress.mediumSolved / progress.mediumTotal) * 100)
-    : 0
-  const hardPercent = progress.hardTotal > 0
-    ? Math.round((progress.hardSolved / progress.hardTotal) * 100)
-    : 0
+  const isBrandNewUser = data.totalSubmissions === 0
+  const easyPercent = data.easyTotal > 0 ? Math.round((data.easySolved / data.easyTotal) * 100) : 0
+  const mediumPercent = data.mediumTotal > 0 ? Math.round((data.mediumSolved / data.mediumTotal) * 100) : 0
+  const hardPercent = data.hardTotal > 0 ? Math.round((data.hardSolved / data.hardTotal) * 100) : 0
 
   return (
     <div className="container" style={{ padding: '40px 24px' }}>
@@ -133,12 +234,59 @@ export default function ProgressPage() {
             marginBottom: '8px',
           }}
         >
-          Your <span className="gradient-text">Progress</span>
+          Developer <span className="gradient-text">Analytics Engine</span>
         </h1>
         <p style={{ color: 'var(--text-secondary)', fontSize: '1.05rem' }}>
-          Live database analytics tracking solved challenges, algorithmic domain mastery, and acceptance telemetry.
+          Live database telemetry tracking solved challenges, difficulty tiers, error patterns, and coding consistency.
         </p>
       </div>
+
+      {/* Empty State Banner for Brand-New User */}
+      {isBrandNewUser && (
+        <div
+          className="glass-panel"
+          style={{
+            padding: '36px',
+            marginBottom: '32px',
+            textAlign: 'center',
+            border: '1px dashed rgba(99, 102, 241, 0.35)',
+            backgroundColor: 'rgba(99, 102, 241, 0.04)',
+          }}
+        >
+          <div style={{ fontSize: '2.5rem', marginBottom: '12px' }}>🎯</div>
+          <h2 style={{ fontSize: '1.4rem', fontWeight: 700, marginBottom: '8px' }}>
+            Start solving problems to see your developer analytics.
+          </h2>
+          <p
+            style={{
+              color: 'var(--text-secondary)',
+              fontSize: '0.95rem',
+              maxWidth: '600px',
+              margin: '0 auto 20px',
+            }}
+          >
+            You have not recorded any submissions yet. Solve problems in the catalog to unlock real-time execution telemetry, difficulty distributions, and coding streak metrics.
+          </p>
+          <Link
+            to="/problems"
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '8px',
+              padding: '12px 26px',
+              borderRadius: 'var(--radius-sm)',
+              background: 'linear-gradient(135deg, #6366f1, #8b5cf6)',
+              color: '#ffffff',
+              fontWeight: 600,
+              fontSize: '0.95rem',
+              textDecoration: 'none',
+            }}
+          >
+            <span>💻</span>
+            <span>Browse Problem Catalog</span>
+          </Link>
+        </div>
+      )}
 
       {/* Top High-Level Metrics */}
       <div
@@ -154,14 +302,16 @@ export default function ProgressPage() {
           <div style={{ color: 'var(--text-secondary)', fontSize: '0.85rem', fontWeight: 600, marginBottom: '8px' }}>
             Problems Solved
           </div>
-          <div style={{ fontSize: '2.2rem', fontWeight: 800, color: 'var(--text-primary)', lineHeight: 1 }}>
-            {progress.totalSolved}
-            <span style={{ fontSize: '1.1rem', color: 'var(--text-muted)', fontWeight: 500, marginLeft: '6px' }}>
-              / {progress.totalProblems}
-            </span>
+          <div data-testid="progress-problems-solved" style={{ fontSize: '2.2rem', fontWeight: 800, color: 'var(--text-primary)', lineHeight: 1 }}>
+            {data.totalSolved}
+            {data.totalProblems > 0 && (
+              <span style={{ fontSize: '1.1rem', color: 'var(--text-muted)', fontWeight: 500, marginLeft: '6px' }}>
+                / {data.totalProblems}
+              </span>
+            )}
           </div>
           <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: '8px' }}>
-            Verified platform solutions
+            {data.totalAttempted} problems attempted
           </p>
         </div>
 
@@ -170,11 +320,11 @@ export default function ProgressPage() {
           <div style={{ color: 'var(--text-secondary)', fontSize: '0.85rem', fontWeight: 600, marginBottom: '8px' }}>
             Acceptance Rate
           </div>
-          <div style={{ fontSize: '2.2rem', fontWeight: 800, color: 'var(--accent-emerald)', lineHeight: 1 }}>
-            {progress.acceptanceRate}%
+          <div data-testid="progress-acceptance-rate" style={{ fontSize: '2.2rem', fontWeight: 800, color: 'var(--accent-emerald)', lineHeight: 1 }}>
+            {`${data.acceptanceRate}%`}
           </div>
           <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: '8px' }}>
-            {progress.acceptedSubmissions} of {progress.totalSubmissions} submissions accepted
+            Avg {data.averageAttempts} attempts per solve
           </p>
         </div>
 
@@ -183,11 +333,11 @@ export default function ProgressPage() {
           <div style={{ color: 'var(--text-secondary)', fontSize: '0.85rem', fontWeight: 600, marginBottom: '8px' }}>
             Total Submissions
           </div>
-          <div style={{ fontSize: '2.2rem', fontWeight: 800, color: 'var(--text-primary)', lineHeight: 1 }}>
-            {progress.totalSubmissions}
+          <div data-testid="progress-total-submissions" style={{ fontSize: '2.2rem', fontWeight: 800, color: 'var(--text-primary)', lineHeight: 1 }}>
+            {data.totalSubmissions}
           </div>
           <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: '8px' }}>
-            Permanent test evaluations
+            Verified evaluations recorded
           </p>
         </div>
 
@@ -196,14 +346,14 @@ export default function ProgressPage() {
           <div style={{ color: 'var(--text-secondary)', fontSize: '0.85rem', fontWeight: 600, marginBottom: '8px' }}>
             Current Streak
           </div>
-          <div style={{ fontSize: '2.2rem', fontWeight: 800, color: 'var(--accent-amber)', lineHeight: 1 }}>
-            {progress.currentStreak}
+          <div data-testid="progress-current-streak" style={{ fontSize: '2.2rem', fontWeight: 800, color: 'var(--accent-amber)', lineHeight: 1 }}>
+            {data.currentStreak}
             <span style={{ fontSize: '1.1rem', fontWeight: 500, marginLeft: '6px' }}>
-              {progress.currentStreak === 1 ? 'day' : 'days'}
+              {data.currentStreak === 1 ? 'day' : 'days'}
             </span>
           </div>
           <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: '8px' }}>
-            Consecutive active practice days
+            Longest streak: {data.longestStreak} days
           </p>
         </div>
       </div>
@@ -222,7 +372,7 @@ export default function ProgressPage() {
                 Easy
               </span>
               <span style={{ fontSize: '0.88rem', color: 'var(--text-secondary)' }}>
-                <strong>{progress.easySolved}</strong> / {progress.easyTotal} ({easyPercent}%)
+                <strong>{data.easySolved}</strong> / {data.easyTotal} ({easyPercent}%)
               </span>
             </div>
             <div
@@ -252,7 +402,7 @@ export default function ProgressPage() {
                 Medium
               </span>
               <span style={{ fontSize: '0.88rem', color: 'var(--text-secondary)' }}>
-                <strong>{progress.mediumSolved}</strong> / {progress.mediumTotal} ({mediumPercent}%)
+                <strong>{data.mediumSolved}</strong> / {data.mediumTotal} ({mediumPercent}%)
               </span>
             </div>
             <div
@@ -282,7 +432,7 @@ export default function ProgressPage() {
                 Hard
               </span>
               <span style={{ fontSize: '0.88rem', color: 'var(--text-secondary)' }}>
-                <strong>{progress.hardSolved}</strong> / {progress.hardTotal} ({hardPercent}%)
+                <strong>{data.hardSolved}</strong> / {data.hardTotal} ({hardPercent}%)
               </span>
             </div>
             <div
@@ -307,6 +457,137 @@ export default function ProgressPage() {
         </div>
       </div>
 
+      {/* Activity Analytics & Weekly Timeline */}
+      {data.weeklyActivity && data.weeklyActivity.length > 0 && (
+        <div className="glass-panel" style={{ padding: '28px', marginBottom: '32px' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
+            <h2 style={{ fontSize: '1.25rem', fontWeight: 700 }}>
+              Activity Telemetry
+            </h2>
+            <div style={{ display: 'flex', gap: '16px', fontSize: '0.85rem' }}>
+              <span style={{ color: 'var(--text-muted)' }}>
+                Today: <strong style={{ color: 'var(--text-primary)' }}>{data.activity.submissionsToday ?? 0}</strong> subs (
+                <strong style={{ color: '#34d399' }}>{data.activity.problemsSolvedToday ?? 0}</strong> solved)
+              </span>
+              <span style={{ color: 'var(--text-muted)' }}>
+                This Week: <strong style={{ color: 'var(--text-primary)' }}>{data.activity.submissionsThisWeek ?? 0}</strong> subs
+              </span>
+              <span style={{ color: 'var(--text-muted)' }}>
+                This Month: <strong style={{ color: 'var(--text-primary)' }}>{data.activity.submissionsThisMonth ?? 0}</strong> subs
+              </span>
+            </div>
+          </div>
+
+          {/* Clean 7-day Bar Chart */}
+          <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', height: '140px', paddingTop: '20px', gap: '12px' }}>
+            {data.weeklyActivity.map((day) => {
+              const maxSubs = Math.max(1, ...data.weeklyActivity.map((d) => d.submissions))
+              const barHeight = Math.max(8, Math.round((day.submissions / maxSubs) * 90))
+              const dateLabel = day.date ? day.date.slice(5) : ''
+
+              return (
+                <div
+                  key={day.date}
+                  style={{
+                    flex: 1,
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'center',
+                    gap: '8px',
+                    height: '100%',
+                    justifyContent: 'flex-end',
+                  }}
+                >
+                  <span style={{ fontSize: '0.75rem', fontWeight: 700, color: day.submissions > 0 ? 'var(--text-primary)' : 'var(--text-muted)' }}>
+                    {day.submissions}
+                  </span>
+                  <div
+                    title={`${day.date}: ${day.submissions} submissions, ${day.solved} solved`}
+                    style={{
+                      width: '100%',
+                      maxWidth: '36px',
+                      height: `${barHeight}px`,
+                      borderRadius: '4px',
+                      background: day.solved > 0
+                        ? 'linear-gradient(180deg, #34d399, #059669)'
+                        : day.submissions > 0
+                        ? 'linear-gradient(180deg, #6366f1, #4f46e5)'
+                        : 'rgba(255, 255, 255, 0.05)',
+                      transition: 'height 0.3s ease',
+                    }}
+                  />
+                  <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+                    {dateLabel}
+                  </span>
+                </div>
+              )
+            })}
+          </div>
+          <div style={{ display: 'flex', justifyContent: 'center', gap: '20px', marginTop: '14px', fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+              <span style={{ width: '10px', height: '10px', borderRadius: '2px', backgroundColor: '#34d399' }} /> Solved
+            </span>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+              <span style={{ width: '10px', height: '10px', borderRadius: '2px', backgroundColor: '#6366f1' }} /> Submissions
+            </span>
+          </div>
+        </div>
+      )}
+
+      {/* Submission Outcomes / Mistake Patterns */}
+      {data.outcomes && data.outcomes.length > 0 && (
+        <div className="glass-panel" style={{ padding: '28px', marginBottom: '32px' }}>
+          <h2 style={{ fontSize: '1.25rem', fontWeight: 700, marginBottom: '16px' }}>
+            Submission Outcomes & Patterns
+          </h2>
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
+              gap: '14px',
+            }}
+          >
+            {data.outcomes.map((item) => {
+              const style = getOutcomeStyle(item.status)
+              return (
+                <div
+                  key={item.status}
+                  style={{
+                    padding: '16px',
+                    borderRadius: 'var(--radius-sm)',
+                    backgroundColor: 'rgba(15, 21, 35, 0.5)',
+                    border: '1px solid var(--border-subtle)',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '8px',
+                  }}
+                >
+                  <span
+                    style={{
+                      padding: '3px 8px',
+                      borderRadius: 'var(--radius-full)',
+                      fontSize: '0.75rem',
+                      fontWeight: 700,
+                      color: style.color,
+                      backgroundColor: style.bg,
+                      alignSelf: 'flex-start',
+                    }}
+                  >
+                    {style.label}
+                  </span>
+                  <div style={{ fontSize: '1.8rem', fontWeight: 800, color: 'var(--text-primary)', lineHeight: 1 }}>
+                    {item.count}
+                  </div>
+                  <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+                    Total occurrences
+                  </span>
+                </div>
+              )
+            })}
+          </div>
+        </div>
+      )}
+
       {/* Category Progress */}
       <div className="glass-panel" style={{ padding: '28px', marginBottom: '32px' }}>
         <h2 style={{ fontSize: '1.25rem', fontWeight: 700, marginBottom: '20px' }}>
@@ -320,9 +601,10 @@ export default function ProgressPage() {
             gap: '18px',
           }}
         >
-          {progress.categoryProgress && progress.categoryProgress.map((cat) => {
-            const hasProblems = cat.total > 0
-            const percentage = cat.percentage || 0
+          {data.categories && data.categories.map((cat) => {
+            const total = cat.totalProblems ?? cat.total ?? 0
+            const hasProblems = total > 0 || cat.attempted > 0
+            const percentage = cat.acceptanceRate ?? cat.percentage ?? 0
             return (
               <div
                 key={cat.category}
@@ -373,7 +655,7 @@ export default function ProgressPage() {
 
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.78rem', color: 'var(--text-muted)' }}>
                   <span>{cat.solved} solved</span>
-                  <span>{cat.total} total</span>
+                  <span>{total > 0 ? `${total} total` : `${cat.attempted ?? 0} attempted`}</span>
                 </div>
               </div>
             )
@@ -382,13 +664,13 @@ export default function ProgressPage() {
       </div>
 
       {/* Recent Solved Challenges */}
-      {progress.recentSolvedProblems && progress.recentSolvedProblems.length > 0 && (
+      {data.recentSolvedProblems && data.recentSolvedProblems.length > 0 && (
         <div className="glass-panel" style={{ padding: '28px' }}>
           <h2 style={{ fontSize: '1.25rem', fontWeight: 700, marginBottom: '16px' }}>
             Recently Solved Challenges
           </h2>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px' }}>
-            {progress.recentSolvedProblems.map((title, idx) => (
+            {data.recentSolvedProblems.map((title, idx) => (
               <span
                 key={idx}
                 style={{

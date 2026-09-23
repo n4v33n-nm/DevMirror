@@ -44,6 +44,12 @@ public interface SubmissionRepository extends JpaRepository<Submission, Long> {
     List<Long> findDistinctProblemIdsByUserIdAndStatus(@Param("userId") Long userId, @Param("status") SubmissionStatus status);
 
     /**
+     * Find distinct problem IDs that a user has attempted (submitted at least once).
+     */
+    @Query("SELECT DISTINCT s.problem.id FROM Submission s WHERE s.user.id = :userId")
+    List<Long> findDistinctProblemIdsByUserId(@Param("userId") Long userId);
+
+    /**
      * Count total submissions created by a specific user.
      */
     long countByUserId(Long userId);
