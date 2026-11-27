@@ -41,7 +41,7 @@
         "hidden": true
       },
       {
-        "input": "5 15 25 35 45 55\n80",
+        "input": "5 15 25 31 43 55\n80",
         "expectedOutput": "2 5",
         "hidden": true
       },

@@ -1438,12 +1438,12 @@ WHERE LOWER(TRIM(p.title)) = LOWER('Two Sum')
     WHERE t.problem_id = p.id AND t.input = E'10 20 30 40 50 60\n110'
   );
 INSERT INTO test_cases (problem_id, input, expected_output, hidden)
-SELECT p.id, E'5 15 25 35 45 55\n80', '2 5', TRUE
+SELECT p.id, E'5 15 25 31 43 55\n80', '2 5', TRUE
 FROM problems p
 WHERE LOWER(TRIM(p.title)) = LOWER('Two Sum')
   AND NOT EXISTS (
     SELECT 1 FROM test_cases t 
-    WHERE t.problem_id = p.id AND t.input = E'5 15 25 35 45 55\n80'
+    WHERE t.problem_id = p.id AND t.input = E'5 15 25 31 43 55\n80'
   );
 INSERT INTO test_cases (problem_id, input, expected_output, hidden)
 SELECT p.id, E'100 200 500 800\n1000', '1 3', TRUE

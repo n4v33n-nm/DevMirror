@@ -18,7 +18,7 @@ module.exports = [
       { input: "1 5 8 10 14\n19", expectedOutput: "1 4", hidden: true },
       { input: "-3 4 3 90\n0", expectedOutput: "0 2", hidden: true },
       { input: "10 20 30 40 50 60\n110", expectedOutput: "4 5", hidden: true },
-      { input: "5 15 25 35 45 55\n80", expectedOutput: "2 5", hidden: true },
+      { input: "5 15 25 31 43 55\n80", expectedOutput: "2 5", hidden: true },
       { input: "100 200 500 800\n1000", expectedOutput: "1 3", hidden: true }
     ]
   },
