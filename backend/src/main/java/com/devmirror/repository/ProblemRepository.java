@@ -34,4 +34,9 @@ public interface ProblemRepository extends JpaRepository<Problem, Long> {
      * Check if a problem with the given title already exists.
      */
     boolean existsByTitle(String title);
+
+    /**
+     * Find a problem by case-insensitive title.
+     */
+    java.util.Optional<Problem> findByTitleIgnoreCase(String title);
 }

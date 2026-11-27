@@ -220,6 +220,14 @@ public class SubmissionResponse {
         this.testResults = testResults != null ? testResults : new ArrayList<>();
     }
 
+    public List<SubmissionTestCaseResultResponse> getTestCases() {
+        return testResults;
+    }
+
+    public void setTestCases(List<SubmissionTestCaseResultResponse> testCases) {
+        this.testResults = testCases != null ? testCases : new ArrayList<>();
+    }
+
     public String getProblemTitle() {
         return problemTitle;
     }

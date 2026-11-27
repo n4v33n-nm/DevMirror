@@ -92,7 +92,7 @@ Hidden test cases are strictly filtered out and never returned.
 ### 3.3 Submissions & Test Case Evaluation
 
 #### `POST /api/submissions`
-Creates a submission, compiles untrusted Java code in Docker once, and executes all test cases (both public and hidden) in fresh isolated Docker containers.
+Creates a submission, compiles untrusted code (if compiled) or prepares runtime environment in Docker once, and executes all test cases (both public and hidden) in fresh isolated Docker containers. Supported languages: `JAVA`, `PYTHON`, `CPP` (C++17), `C` (C11), and `JAVASCRIPT` (Node.js).
 
 - **Authentication**: Required (`Authorization: Bearer <jwt_token>`)
 - **Request Body**:
@@ -103,6 +103,7 @@ Creates a submission, compiles untrusted Java code in Docker once, and executes 
   "sourceCode": "class Solution { public int[] twoSum(int[] nums, int target) { ... } }"
 }
 ```
+*Note: `language` accepts `JAVA`, `PYTHON`, `CPP` (or `C++`), `C`, and `JAVASCRIPT` (or `JS`).*
 - **Response**: `201 Created`
 ```json
 {

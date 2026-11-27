@@ -1,0 +1,550 @@
+// Problems 26 to 51: Two Pointers & Sliding Window (26-33), Binary Search (34-41), Linked List (42-51)
+
+module.exports = [
+  {
+    id: 26,
+    title: "Two Sum II",
+    difficulty: "MEDIUM",
+    category: "TWO_POINTERS",
+    description: "Given a 1-indexed array of integers numbers that is already sorted in non-decreasing order, find two numbers such that they add up to a specific target number. Return the indices of the two numbers, index1 and index2, added by one as an integer array [index1, index2] of length 2.",
+    constraints: "2 <= numbers.length <= 3 * 10^4\n-1000 <= numbers[i] <= 1000\nnumbers is sorted in non-decreasing order.\n-1000 <= target <= 1000\nThe tests are generated such that there is exactly one solution.",
+    starterCode: `class Solution {\n    public int[] twoSum(int[] numbers, int target) {\n        // Write your solution here\n        return new int[]{};\n    }\n}`,
+    methodName: "twoSumII",
+    archetype: "ARRAY_AND_INT_TO_ARRAY",
+    testCases: [
+      { input: "2 7 11 15\n9", expectedOutput: "1 2", hidden: false },
+      { input: "2 3 4\n6", expectedOutput: "1 3", hidden: false },
+      { input: "-1 0\n-1", expectedOutput: "1 2", hidden: false },
+      { input: "1 2 3 4 4 9 56 90\n8", expectedOutput: "4 5", hidden: true },
+      { input: "5 25 75\n100", expectedOutput: "2 3", hidden: true },
+      { input: "-10 -5 0 3 7\n-3", expectedOutput: "1 5", hidden: true },
+      { input: "1 3 5 7 9\n12", expectedOutput: "2 5", hidden: true },
+      { input: "0 0 3 4\n0", expectedOutput: "1 2", hidden: true }
+    ]
+  },
+  {
+    id: 27,
+    title: "3Sum",
+    difficulty: "MEDIUM",
+    category: "TWO_POINTERS",
+    description: "Given an integer array nums, return all the triplets [nums[i], nums[j], nums[k]] such that i != j, i != k, and j != k, and nums[i] + nums[j] + nums[k] == 0. Notice that the solution set must not contain duplicate triplets.",
+    constraints: "3 <= nums.length <= 3000\n-10^5 <= nums[i] <= 10^5",
+    starterCode: `import java.util.*;\nclass Solution {\n    public List<List<Integer>> threeSum(int[] nums) {\n        // Write your solution here\n        return new ArrayList<>();\n    }\n}`,
+    methodName: "threeSum",
+    archetype: "THREE_SUM",
+    testCases: [
+      { input: "-1 0 1 2 -1 -4", expectedOutput: "-1 -1 2\n-1 0 1", hidden: false },
+      { input: "0 1 1", expectedOutput: "", hidden: false },
+      { input: "0 0 0", expectedOutput: "0 0 0", hidden: false },
+      { input: "-2 0 1 1 2", expectedOutput: "-2 0 2\n-2 1 1", hidden: true },
+      { input: "-1 0 1 0", expectedOutput: "-1 0 1", hidden: true },
+      { input: "-4 -2 -2 -2 0 1 2 2 2 3 3 4 4 6 6", expectedOutput: "-4 -2 6\n-4 0 4\n-4 1 3\n-4 2 2\n-2 -2 4\n-2 0 2", hidden: true },
+      { input: "1 2 -2 -1", expectedOutput: "", hidden: true },
+      { input: "-2 0 0 2 2", expectedOutput: "-2 0 2", hidden: true }
+    ]
+  },
+  {
+    id: 28,
+    title: "Container With Most Water",
+    difficulty: "MEDIUM",
+    category: "TWO_POINTERS",
+    description: "You are given an integer array height of length n. There are n vertical lines drawn such that the two endpoints of the ith line are (i, 0) and (i, height[i]). Find two lines that together with the x-axis form a container, such that the container contains the most water. Return the maximum amount of water a container can store.",
+    constraints: "n == height.length\n2 <= n <= 10^5\n0 <= height[i] <= 10^4",
+    starterCode: `class Solution {\n    public int maxArea(int[] height) {\n        // Write your solution here\n        return 0;\n    }\n}`,
+    methodName: "maxArea",
+    archetype: "ARRAY_TO_INT",
+    testCases: [
+      { input: "1 8 6 2 5 4 8 3 7", expectedOutput: "49", hidden: false },
+      { input: "1 1", expectedOutput: "1", hidden: false },
+      { input: "4 3 2 1 4", expectedOutput: "16", hidden: false },
+      { input: "1 2 1", expectedOutput: "2", hidden: true },
+      { input: "2 3 4 5 18 17 6", expectedOutput: "17", hidden: true },
+      { input: "1 2 4 3", expectedOutput: "4", hidden: true },
+      { input: "6 9", expectedOutput: "6", hidden: true },
+      { input: "1 3 2 5 25 24 5", expectedOutput: "24", hidden: true }
+    ]
+  },
+  {
+    id: 29,
+    title: "Remove Duplicates from Sorted Array",
+    difficulty: "EASY",
+    category: "TWO_POINTERS",
+    description: "Given an integer array nums sorted in non-decreasing order, remove the duplicates in-place such that each unique element appears only once. The relative order of the elements should be kept the same. Then return the number of unique elements in nums.",
+    constraints: "1 <= nums.length <= 3 * 10^4\n-100 <= nums[i] <= 100\nnums is sorted in non-decreasing order.",
+    starterCode: `class Solution {\n    public int removeDuplicates(int[] nums) {\n        // Write your solution here\n        return 0;\n    }\n}`,
+    methodName: "removeDuplicates",
+    archetype: "REMOVE_DUPLICATES",
+    testCases: [
+      { input: "1 1 2", expectedOutput: "2", hidden: false },
+      { input: "0 0 1 1 1 2 2 3 3 4", expectedOutput: "5", hidden: false },
+      { input: "1", expectedOutput: "1", hidden: false },
+      { input: "1 2 3", expectedOutput: "3", hidden: true },
+      { input: "1 1 1 1", expectedOutput: "1", hidden: true },
+      { input: "-3 -1 0 0 0 3 3", expectedOutput: "4", hidden: true },
+      { input: "-10 -10", expectedOutput: "1", hidden: true },
+      { input: "2 2 2 3 4 4 5", expectedOutput: "4", hidden: true }
+    ]
+  },
+  {
+    id: 30,
+    title: "Squares of a Sorted Array",
+    difficulty: "EASY",
+    category: "TWO_POINTERS",
+    description: "Given an integer array nums sorted in non-decreasing order, return an array of the squares of each number sorted in non-decreasing order.",
+    constraints: "1 <= nums.length <= 10^4\n-10^4 <= nums[i] <= 10^4\nnums is sorted in non-decreasing order.",
+    starterCode: `class Solution {\n    public int[] sortedSquares(int[] nums) {\n        // Write your solution here\n        return new int[]{};\n    }\n}`,
+    methodName: "sortedSquares",
+    archetype: "ARRAY_TO_ARRAY",
+    testCases: [
+      { input: "-4 -1 0 3 10", expectedOutput: "0 1 9 16 100", hidden: false },
+      { input: "-7 -3 2 3 11", expectedOutput: "4 9 9 49 121", hidden: false },
+      { input: "-1", expectedOutput: "1", hidden: false },
+      { input: "0", expectedOutput: "0", hidden: true },
+      { input: "1 2 3 4 5", expectedOutput: "1 4 9 16 25", hidden: true },
+      { input: "-5 -4 -3 -2 -1", expectedOutput: "1 4 9 16 25", hidden: true },
+      { input: "-5 -3 -1 0 2 4", expectedOutput: "0 1 4 9 16 25", hidden: true },
+      { input: "-10 0 10", expectedOutput: "0 100 100", hidden: true }
+    ]
+  },
+  {
+    id: 31,
+    title: "Minimum Size Subarray Sum",
+    difficulty: "MEDIUM",
+    category: "SLIDING_WINDOW",
+    description: "Given an array of positive integers nums and a positive integer target, return the minimal length of a subarray whose sum is greater than or equal to target. If there is no such subarray, return 0 instead.",
+    constraints: "1 <= target <= 10^9\n1 <= nums.length <= 10^5\n1 <= nums[i] <= 10^4",
+    starterCode: `class Solution {\n    public int minSubArrayLen(int target, int[] nums) {\n        // Write your solution here\n        return 0;\n    }\n}`,
+    methodName: "minSubArrayLen",
+    archetype: "INT_AND_ARRAY_TO_INT",
+    testCases: [
+      { input: "7\n2 3 1 2 4 3", expectedOutput: "2", hidden: false },
+      { input: "4\n1 4 4", expectedOutput: "1", hidden: false },
+      { input: "11\n1 1 1 1 1 1 1 1", expectedOutput: "0", hidden: false },
+      { input: "15\n1 2 3 4 5", expectedOutput: "5", hidden: true },
+      { input: "6\n10 2 3", expectedOutput: "1", hidden: true },
+      { input: "11\n1 2 3 4 5", expectedOutput: "3", hidden: true },
+      { input: "213\n12 28 83 4 25 26 25 2 25 25 25 12", expectedOutput: "8", hidden: true },
+      { input: "5\n2 3 1 1 1 1 1", expectedOutput: "2", hidden: true }
+    ]
+  },
+  {
+    id: 32,
+    title: "Permutation in String",
+    difficulty: "MEDIUM",
+    category: "SLIDING_WINDOW",
+    description: "Given two strings s1 and s2, return true if s2 contains a permutation of s1, or false otherwise. In other words, return true if one of s1's permutations is the substring of s2.",
+    constraints: "1 <= s1.length, s2.length <= 10^4\ns1 and s2 consist of lowercase English letters.",
+    starterCode: `class Solution {\n    public boolean checkInclusion(String s1, String s2) {\n        // Write your solution here\n        return false;\n    }\n}`,
+    methodName: "checkInclusion",
+    archetype: "TWO_STRINGS_TO_BOOL",
+    testCases: [
+      { input: "ab\neidbaooo", expectedOutput: "True", hidden: false },
+      { input: "ab\neidboaoo", expectedOutput: "False", hidden: false },
+      { input: "adc\ndcda", expectedOutput: "True", hidden: false },
+      { input: "a\na", expectedOutput: "True", hidden: true },
+      { input: "a\nb", expectedOutput: "False", hidden: true },
+      { input: "hello\nooolleoooleh", expectedOutput: "False", hidden: true },
+      { input: "trinitrophenylmethylnitramine\ndinitrophenylhydrazinetrinitrophenylmethylnitramine", expectedOutput: "True", hidden: true },
+      { input: "abc\nbbbca", expectedOutput: "True", hidden: true }
+    ]
+  },
+  {
+    id: 33,
+    title: "Sliding Window Maximum",
+    difficulty: "HARD",
+    category: "SLIDING_WINDOW",
+    description: "You are given an array of integers nums, there is a sliding window of size k which is moving from the very left of the array to the very right. You can only see the k numbers in the window. Each time the sliding window moves right by one position. Return the max sliding window.",
+    constraints: "1 <= nums.length <= 10^5\n-10^4 <= nums[i] <= 10^4\n1 <= k <= nums.length",
+    starterCode: `class Solution {\n    public int[] maxSlidingWindow(int[] nums, int k) {\n        // Write your solution here\n        return new int[]{};\n    }\n}`,
+    methodName: "maxSlidingWindow",
+    archetype: "ARRAY_AND_INT_TO_ARRAY",
+    testCases: [
+      { input: "1 3 -1 -3 5 3 6 7\n3", expectedOutput: "3 3 5 5 6 7", hidden: false },
+      { input: "1\n1", expectedOutput: "1", hidden: false },
+      { input: "1 -1\n1", expectedOutput: "1 -1", hidden: false },
+      { input: "9 11\n2", expectedOutput: "11", hidden: true },
+      { input: "4 -2\n2", expectedOutput: "4", hidden: true },
+      { input: "1 3 1 2 0 5\n3", expectedOutput: "3 3 2 5", hidden: true },
+      { input: "7 2 4\n2", expectedOutput: "7 4", hidden: true },
+      { input: "1 2 3 4 5 6 7 8\n4", expectedOutput: "4 5 6 7 8", hidden: true }
+    ]
+  },
+  {
+    id: 34,
+    title: "Binary Search",
+    difficulty: "EASY",
+    category: "SEARCHING",
+    description: "Given an array of integers nums which is sorted in ascending order, and an integer target, write a function to search target in nums. If target exists, then return its index. Otherwise, return -1. You must write an algorithm with O(log n) runtime complexity.",
+    constraints: "1 <= nums.length <= 10^4\n-10^4 < nums[i], target < 10^4\nAll the integers in nums are unique.\nnums is sorted in ascending order.",
+    starterCode: `class Solution {\n    public int search(int[] nums, int target) {\n        // Write your solution here\n        return -1;\n    }\n}`,
+    methodName: "search",
+    archetype: "ARRAY_AND_INT_TO_INT",
+    testCases: [
+      { input: "-1 0 3 5 9 12\n9", expectedOutput: "4", hidden: false },
+      { input: "-1 0 3 5 9 12\n2", expectedOutput: "-1", hidden: false },
+      { input: "5\n5", expectedOutput: "0", hidden: false },
+      { input: "5\n2", expectedOutput: "-1", hidden: true },
+      { input: "1 3 5 7 9\n1", expectedOutput: "0", hidden: true },
+      { input: "1 3 5 7 9\n9", expectedOutput: "4", hidden: true },
+      { input: "2 5\n5", expectedOutput: "1", hidden: true },
+      { input: "1 2 3 4 5 6 7 8 9 10\n6", expectedOutput: "5", hidden: true }
+    ]
+  },
+  {
+    id: 35,
+    title: "Search Insert Position",
+    difficulty: "EASY",
+    category: "SEARCHING",
+    description: "Given a sorted array of distinct integers and a target value, return the index if the target is found. If not, return the index where it would be if it were inserted in order. You must write an algorithm with O(log n) runtime complexity.",
+    constraints: "1 <= nums.length <= 10^4\n-10^4 <= nums[i] <= 10^4\nnums contains distinct values sorted in ascending order.\n-10^4 <= target <= 10^4",
+    starterCode: `class Solution {\n    public int searchInsert(int[] nums, int target) {\n        // Write your solution here\n        return 0;\n    }\n}`,
+    methodName: "searchInsert",
+    archetype: "ARRAY_AND_INT_TO_INT",
+    testCases: [
+      { input: "1 3 5 6\n5", expectedOutput: "2", hidden: false },
+      { input: "1 3 5 6\n2", expectedOutput: "1", hidden: false },
+      { input: "1 3 5 6\n7", expectedOutput: "4", hidden: false },
+      { input: "1 3 5 6\n0", expectedOutput: "0", hidden: true },
+      { input: "1\n0", expectedOutput: "0", hidden: true },
+      { input: "1\n1", expectedOutput: "0", hidden: true },
+      { input: "1 3\n2", expectedOutput: "1", hidden: true },
+      { input: "2 4 6 8 10\n9", expectedOutput: "4", hidden: true }
+    ]
+  },
+  {
+    id: 36,
+    title: "Search in Rotated Sorted Array",
+    difficulty: "MEDIUM",
+    category: "SEARCHING",
+    description: "There is an integer array nums sorted in ascending order (with distinct values). Given the array nums after the possible rotation and an integer target, return the index of target if it is in nums, or -1 if it is not in nums. You must write an algorithm with O(log n) runtime complexity.",
+    constraints: "1 <= nums.length <= 5000\n-10^4 <= nums[i] <= 10^4\nAll values of nums are unique.\nnums is an ascending array that is possibly rotated.\n-10^4 <= target <= 10^4",
+    starterCode: `class Solution {\n    public int search(int[] nums, int target) {\n        // Write your solution here\n        return -1;\n    }\n}`,
+    methodName: "searchRotated",
+    archetype: "ARRAY_AND_INT_TO_INT",
+    testCases: [
+      { input: "4 5 6 7 0 1 2\n0", expectedOutput: "4", hidden: false },
+      { input: "4 5 6 7 0 1 2\n3", expectedOutput: "-1", hidden: false },
+      { input: "1\n0", expectedOutput: "-1", hidden: false },
+      { input: "1\n1", expectedOutput: "0", hidden: true },
+      { input: "3 1\n1", expectedOutput: "1", hidden: true },
+      { input: "5 1 3\n5", expectedOutput: "0", hidden: true },
+      { input: "4 5 6 7 8 1 2 3\n8", expectedOutput: "4", hidden: true },
+      { input: "6 7 1 2 3 4 5\n6", expectedOutput: "0", hidden: true }
+    ]
+  },
+  {
+    id: 37,
+    title: "Find Minimum in Rotated Sorted Array",
+    difficulty: "MEDIUM",
+    category: "SEARCHING",
+    description: "Suppose an array of length n sorted in ascending order is rotated between 1 and n times. Given the sorted rotated array nums of unique elements, return the minimum element of this array. You must write an algorithm that runs in O(log n) time.",
+    constraints: "n == nums.length\n1 <= n <= 5000\n-5000 <= nums[i] <= 5000\nAll the integers of nums are unique.\nnums is sorted and rotated between 1 and n times.",
+    starterCode: `class Solution {\n    public int findMin(int[] nums) {\n        // Write your solution here\n        return 0;\n    }\n}`,
+    methodName: "findMin",
+    archetype: "ARRAY_TO_INT",
+    testCases: [
+      { input: "3 4 5 1 2", expectedOutput: "1", hidden: false },
+      { input: "4 5 6 7 0 1 2", expectedOutput: "0", hidden: false },
+      { input: "11 13 15 17", expectedOutput: "11", hidden: false },
+      { input: "2 1", expectedOutput: "1", hidden: true },
+      { input: "1", expectedOutput: "1", hidden: true },
+      { input: "3 1 2", expectedOutput: "1", hidden: true },
+      { input: "5 1 2 3 4", expectedOutput: "1", hidden: true },
+      { input: "2 3 4 5 1", expectedOutput: "1", hidden: true }
+    ]
+  },
+  {
+    id: 38,
+    title: "First and Last Position of Element",
+    difficulty: "MEDIUM",
+    category: "SEARCHING",
+    description: "Given an array of integers nums sorted in non-decreasing order, find the starting and ending position of a given target value. If target is not found in the array, return [-1, -1]. You must write an algorithm with O(log n) runtime complexity.",
+    constraints: "0 <= nums.length <= 10^5\n-10^9 <= nums[i] <= 10^9\nnums is a non-decreasing array.\n-10^9 <= target <= 10^9",
+    starterCode: `class Solution {\n    public int[] searchRange(int[] nums, int target) {\n        // Write your solution here\n        return new int[]{-1, -1};\n    }\n}`,
+    methodName: "searchRange",
+    archetype: "ARRAY_AND_INT_TO_ARRAY",
+    testCases: [
+      { input: "5 7 7 8 8 10\n8", expectedOutput: "3 4", hidden: false },
+      { input: "5 7 7 8 8 10\n6", expectedOutput: "-1 -1", hidden: false },
+      { input: "\n0", expectedOutput: "-1 -1", hidden: false },
+      { input: "1\n1", expectedOutput: "0 0", hidden: true },
+      { input: "2 2\n2", expectedOutput: "0 1", hidden: true },
+      { input: "1 3 5 5 5 5 7 9\n5", expectedOutput: "2 5", hidden: true },
+      { input: "1 2 3 4 5\n1", expectedOutput: "0 0", hidden: true },
+      { input: "1 2 3 4 5\n5", expectedOutput: "4 4", hidden: true }
+    ]
+  },
+  {
+    id: 39,
+    title: "Sqrt(x)",
+    difficulty: "EASY",
+    category: "SEARCHING",
+    description: "Given a non-negative integer x, return the square root of x rounded down to the nearest integer. The returned integer should be non-negative as well. You must not use any built-in exponent function or operator.",
+    constraints: "0 <= x <= 2^31 - 1",
+    starterCode: `class Solution {\n    public int mySqrt(int x) {\n        // Write your solution here\n        return 0;\n    }\n}`,
+    methodName: "mySqrt",
+    archetype: "INT_TO_INT",
+    testCases: [
+      { input: "4", expectedOutput: "2", hidden: false },
+      { input: "8", expectedOutput: "2", hidden: false },
+      { input: "0", expectedOutput: "0", hidden: false },
+      { input: "1", expectedOutput: "1", hidden: true },
+      { input: "16", expectedOutput: "4", hidden: true },
+      { input: "2147395599", expectedOutput: "46339", hidden: true },
+      { input: "25", expectedOutput: "5", hidden: true },
+      { input: "99", expectedOutput: "9", hidden: true }
+    ]
+  },
+  {
+    id: 40,
+    title: "Koko Eating Bananas",
+    difficulty: "MEDIUM",
+    category: "SEARCHING",
+    description: "Koko loves to eat bananas. There are n piles of bananas, the ith pile has piles[i] bananas. Koko can decide her bananas-per-hour eating speed of k. Each hour, she chooses some pile of bananas and eats k bananas from that pile. Return the minimum integer k such that she can eat all the bananas within h hours.",
+    constraints: "1 <= piles.length <= 10^4\npiles.length <= h <= 10^9\n1 <= piles[i] <= 10^9",
+    starterCode: `class Solution {\n    public int minEatingSpeed(int[] piles, int h) {\n        // Write your solution here\n        return 0;\n    }\n}`,
+    methodName: "minEatingSpeed",
+    archetype: "ARRAY_AND_INT_TO_INT",
+    testCases: [
+      { input: "3 6 7 11\n8", expectedOutput: "4", hidden: false },
+      { input: "30 11 23 4 20\n5", expectedOutput: "30", hidden: false },
+      { input: "30 11 23 4 20\n6", expectedOutput: "23", hidden: false },
+      { input: "312884470\n312884469", expectedOutput: "2", hidden: true },
+      { input: "10\n10", expectedOutput: "1", hidden: true },
+      { input: "3 3 3\n3", expectedOutput: "3", hidden: true },
+      { input: "1 1 1 1\n4", expectedOutput: "1", hidden: true },
+      { input: "1000000000\n2", expectedOutput: "500000000", hidden: true }
+    ]
+  },
+  {
+    id: 41,
+    title: "Median of Two Sorted Arrays",
+    difficulty: "HARD",
+    category: "SEARCHING",
+    description: "Given two sorted arrays nums1 and nums2 of size m and n respectively, return the median of the two sorted arrays. The overall run time complexity should be O(log (m+n)).",
+    constraints: "nums1.length == m\nnums2.length == n\n0 <= m <= 1000\n0 <= n <= 1000\n1 <= m + n <= 2000\n-10^6 <= nums1[i], nums2[i] <= 10^6",
+    starterCode: `class Solution {\n    public double findMedianSortedArrays(int[] nums1, int[] nums2) {\n        // Write your solution here\n        return 0.0;\n    }\n}`,
+    methodName: "findMedianSortedArrays",
+    archetype: "TWO_ARRAYS_TO_DOUBLE",
+    testCases: [
+      { input: "1 3\n2", expectedOutput: "2.0", hidden: false },
+      { input: "1 2\n3 4", expectedOutput: "2.5", hidden: false },
+      { input: "0 0\n0 0", expectedOutput: "0.0", hidden: false },
+      { input: "\n1", expectedOutput: "1.0", hidden: true },
+      { input: "2\n", expectedOutput: "2.0", hidden: true },
+      { input: "1 3 5\n2 4 6", expectedOutput: "3.5", hidden: true },
+      { input: "1 2 3 4 5\n6 7 8 9 10", expectedOutput: "5.5", hidden: true },
+      { input: "1 2\n1 2 3", expectedOutput: "2.0", hidden: true }
+    ]
+  },
+  {
+    id: 42,
+    title: "Reverse Linked List",
+    difficulty: "EASY",
+    category: "LINKED_LIST",
+    description: "Given the head of a singly linked list, reverse the list, and return the reversed list.",
+    constraints: "The number of nodes in the list is the range [0, 5000].\n-5000 <= Node.val <= 5000",
+    starterCode: `/**\n * Definition for singly-linked list.\n * public class ListNode {\n *     int val;\n *     ListNode next;\n *     ListNode() {}\n *     ListNode(int val) { this.val = val; }\n *     ListNode(int val, ListNode next) { this.val = val; this.next = next; }\n * }\n */\nclass Solution {\n    public ListNode reverseList(ListNode head) {\n        // Write your solution here\n        return null;\n    }\n}`,
+    methodName: "reverseList",
+    archetype: "LINKED_LIST_TO_LINKED_LIST",
+    testCases: [
+      { input: "1 2 3 4 5", expectedOutput: "5 4 3 2 1", hidden: false },
+      { input: "1 2", expectedOutput: "2 1", hidden: false },
+      { input: "", expectedOutput: "", hidden: false },
+      { input: "42", expectedOutput: "42", hidden: true },
+      { input: "1 2 2 1", expectedOutput: "1 2 2 1", hidden: true },
+      { input: "1 3 5 7 9", expectedOutput: "9 7 5 3 1", hidden: true },
+      { input: "10 20", expectedOutput: "20 10", hidden: true },
+      { input: "-1 -2 -3", expectedOutput: "-3 -2 -1", hidden: true }
+    ]
+  },
+  {
+    id: 43,
+    title: "Merge Two Sorted Lists",
+    difficulty: "EASY",
+    category: "LINKED_LIST",
+    description: "You are given the heads of two sorted linked lists list1 and list2. Merge the two lists into one sorted list. The list should be made by splicing together the nodes of the first two lists. Return the head of the merged linked list.",
+    constraints: "The number of nodes in both lists is in the range [0, 50].\n-100 <= Node.val <= 100\nBoth list1 and list2 are sorted in non-decreasing order.",
+    starterCode: `/**\n * Definition for singly-linked list.\n * public class ListNode {\n *     int val;\n *     ListNode next;\n *     ListNode() {}\n *     ListNode(int val) { this.val = val; }\n *     ListNode(int val, ListNode next) { this.val = val; this.next = next; }\n * }\n */\nclass Solution {\n    public ListNode mergeTwoLists(ListNode list1, ListNode list2) {\n        // Write your solution here\n        return null;\n    }\n}`,
+    methodName: "mergeTwoLists",
+    archetype: "TWO_LINKED_LISTS_TO_LINKED_LIST",
+    testCases: [
+      { input: "1 2 4\n1 3 4", expectedOutput: "1 1 2 3 4 4", hidden: false },
+      { input: "\n", expectedOutput: "", hidden: false },
+      { input: "\n0", expectedOutput: "0", hidden: false },
+      { input: "5\n1 2 3", expectedOutput: "1 2 3 5", hidden: true },
+      { input: "1 3 5\n2 4 6", expectedOutput: "1 2 3 4 5 6", hidden: true },
+      { input: "2\n1", expectedOutput: "1 2", hidden: true },
+      { input: "-3 -1\n-2 0", expectedOutput: "-3 -2 -1 0", hidden: true },
+      { input: "1 1\n1 1", expectedOutput: "1 1 1 1", hidden: true }
+    ]
+  },
+  {
+    id: 44,
+    title: "Linked List Cycle",
+    difficulty: "EASY",
+    category: "LINKED_LIST",
+    description: "Given head, the head of a linked list, determine if the linked list has a cycle in it. There is a cycle in a linked list if there is some node in the list that can be reached again by continuously following the next pointer. Return true if there is a cycle in the linked list. Otherwise, return false.",
+    constraints: "The number of the nodes in the list is in the range [0, 10^4].\n-10^5 <= Node.val <= 10^5\npos is -1 or a valid index in the linked-list.",
+    starterCode: `/**\n * Definition for singly-linked list.\n * class ListNode {\n *     int val;\n *     ListNode next;\n *     ListNode(int x) {\n *         val = x;\n *         next = null;\n *     }\n * }\n */\nclass Solution {\n    public boolean hasCycle(ListNode head) {\n        // Write your solution here\n        return false;\n    }\n}`,
+    methodName: "hasCycle",
+    archetype: "LINKED_LIST_CYCLE",
+    testCases: [
+      { input: "3 2 0 -4\n1", expectedOutput: "True", hidden: false },
+      { input: "1 2\n0", expectedOutput: "True", hidden: false },
+      { input: "1\n-1", expectedOutput: "False", hidden: false },
+      { input: "\n-1", expectedOutput: "False", hidden: true },
+      { input: "1 2 3 4 5\n-1", expectedOutput: "False", hidden: true },
+      { input: "1 2 3 4 5\n2", expectedOutput: "True", hidden: true },
+      { input: "1 2\n-1", expectedOutput: "False", hidden: true },
+      { input: "1 2 3\n0", expectedOutput: "True", hidden: true }
+    ]
+  },
+  {
+    id: 45,
+    title: "Remove Nth Node from End",
+    difficulty: "MEDIUM",
+    category: "LINKED_LIST",
+    description: "Given the head of a linked list, remove the nth node from the end of the list and return its head.",
+    constraints: "The number of nodes in the list is sz.\n1 <= sz <= 30\n0 <= Node.val <= 100\n1 <= n <= sz",
+    starterCode: `/**\n * Definition for singly-linked list.\n * public class ListNode {\n *     int val;\n *     ListNode next;\n *     ListNode() {}\n *     ListNode(int val) { this.val = val; }\n *     ListNode(int val, ListNode next) { this.val = val; this.next = next; }\n * }\n */\nclass Solution {\n    public ListNode removeNthFromEnd(ListNode head, int n) {\n        // Write your solution here\n        return null;\n    }\n}`,
+    methodName: "removeNthFromEnd",
+    archetype: "LINKED_LIST_AND_INT_TO_LINKED_LIST",
+    testCases: [
+      { input: "1 2 3 4 5\n2", expectedOutput: "1 2 3 5", hidden: false },
+      { input: "1\n1", expectedOutput: "", hidden: false },
+      { input: "1 2\n1", expectedOutput: "1", hidden: false },
+      { input: "1 2\n2", expectedOutput: "2", hidden: true },
+      { input: "1 2 3 4 5\n5", expectedOutput: "2 3 4 5", hidden: true },
+      { input: "1 2 3 4 5\n1", expectedOutput: "1 2 3 4", hidden: true },
+      { input: "10 20 30\n2", expectedOutput: "10 30", hidden: true },
+      { input: "7 8 9\n3", expectedOutput: "8 9", hidden: true }
+    ]
+  },
+  {
+    id: 46,
+    title: "Middle of the Linked List",
+    difficulty: "EASY",
+    category: "LINKED_LIST",
+    description: "Given the head of a singly linked list, return the middle node of the linked list. If there are two middle nodes, return the second middle node.",
+    constraints: "The number of nodes in the list is in the range [1, 100].\n1 <= Node.val <= 100",
+    starterCode: `/**\n * Definition for singly-linked list.\n * public class ListNode {\n *     int val;\n *     ListNode next;\n *     ListNode() {}\n *     ListNode(int val) { this.val = val; }\n *     ListNode(int val, ListNode next) { this.val = val; this.next = next; }\n * }\n */\nclass Solution {\n    public ListNode middleNode(ListNode head) {\n        // Write your solution here\n        return null;\n    }\n}`,
+    methodName: "middleNode",
+    archetype: "LINKED_LIST_TO_LINKED_LIST",
+    testCases: [
+      { input: "1 2 3 4 5", expectedOutput: "3 4 5", hidden: false },
+      { input: "1 2 3 4 5 6", expectedOutput: "4 5 6", hidden: false },
+      { input: "1", expectedOutput: "1", hidden: false },
+      { input: "1 2", expectedOutput: "2", hidden: true },
+      { input: "1 2 3", expectedOutput: "2 3", hidden: true },
+      { input: "7 8 9 10", expectedOutput: "9 10", hidden: true },
+      { input: "10 20 30 40 50", expectedOutput: "30 40 50", hidden: true },
+      { input: "5 4 3 2 1 0", expectedOutput: "2 1 0", hidden: true }
+    ]
+  },
+  {
+    id: 47,
+    title: "Palindrome Linked List",
+    difficulty: "EASY",
+    category: "LINKED_LIST",
+    description: "Given the head of a singly linked list, return true if it is a palindrome or false otherwise.",
+    constraints: "The number of nodes in the list is in the range [1, 10^5].\n0 <= Node.val <= 9",
+    starterCode: `/**\n * Definition for singly-linked list.\n * public class ListNode {\n *     int val;\n *     ListNode next;\n *     ListNode() {}\n *     ListNode(int val) { this.val = val; }\n *     ListNode(int val, ListNode next) { this.val = val; this.next = next; }\n * }\n */\nclass Solution {\n    public boolean isPalindrome(ListNode head) {\n        // Write your solution here\n        return false;\n    }\n}`,
+    methodName: "isPalindromeList",
+    archetype: "LINKED_LIST_TO_BOOL",
+    testCases: [
+      { input: "1 2 2 1", expectedOutput: "True", hidden: false },
+      { input: "1 2", expectedOutput: "False", hidden: false },
+      { input: "1", expectedOutput: "True", hidden: false },
+      { input: "1 2 3 2 1", expectedOutput: "True", hidden: true },
+      { input: "1 2 3 3 2 1", expectedOutput: "True", hidden: true },
+      { input: "1 2 3 4 2 1", expectedOutput: "False", hidden: true },
+      { input: "0 0", expectedOutput: "True", hidden: true },
+      { input: "1 0 1", expectedOutput: "True", hidden: true }
+    ]
+  },
+  {
+    id: 48,
+    title: "Add Two Numbers",
+    difficulty: "MEDIUM",
+    category: "LINKED_LIST",
+    description: "You are given two non-empty linked lists representing two non-negative integers. The digits are stored in reverse order, and each of their nodes contains a single digit. Add the two numbers and return the sum as a linked list.",
+    constraints: "The number of nodes in each linked list is in the range [1, 100].\n0 <= Node.val <= 9\nIt is guaranteed that the list represents a number that does not have leading zeros.",
+    starterCode: `/**\n * Definition for singly-linked list.\n * public class ListNode {\n *     int val;\n *     ListNode next;\n *     ListNode() {}\n *     ListNode(int val) { this.val = val; }\n *     ListNode(int val, ListNode next) { this.val = val; this.next = next; }\n * }\n */\nclass Solution {\n    public ListNode addTwoNumbers(ListNode l1, ListNode l2) {\n        // Write your solution here\n        return null;\n    }\n}`,
+    methodName: "addTwoNumbers",
+    archetype: "TWO_LINKED_LISTS_TO_LINKED_LIST",
+    testCases: [
+      { input: "2 4 3\n5 6 4", expectedOutput: "7 0 8", hidden: false },
+      { input: "0\n0", expectedOutput: "0", hidden: false },
+      { input: "9 9 9 9 9 9 9\n9 9 9 9", expectedOutput: "8 9 9 9 0 0 0 1", hidden: false },
+      { input: "5\n5", expectedOutput: "0 1", hidden: true },
+      { input: "1 8\n0", expectedOutput: "1 8", hidden: true },
+      { input: "9 8\n1", expectedOutput: "0 9", hidden: true },
+      { input: "1\n9 9", expectedOutput: "0 0 1", hidden: true },
+      { input: "3 7\n9 2", expectedOutput: "2 0 1", hidden: true }
+    ]
+  },
+  {
+    id: 49,
+    title: "Intersection of Two Linked Lists",
+    difficulty: "EASY",
+    category: "LINKED_LIST",
+    description: "Given the heads of two singly linked-lists headA and headB, return the value of the node at which the two lists intersect. If the two linked lists have no intersection at all, return null (printed as No intersection).",
+    constraints: "The number of nodes of listA is in the m.\nThe number of nodes of listB is in the n.\n1 <= m, n <= 3 * 10^4\n1 <= Node.val <= 10^5",
+    starterCode: `/**\n * Definition for singly-linked list.\n * public class ListNode {\n *     int val;\n *     ListNode next;\n *     ListNode(int x) {\n *         val = x;\n *         next = null;\n *     }\n * }\n */\nclass Solution {\n    public ListNode getIntersectionNode(ListNode headA, ListNode headB) {\n        // Write your solution here\n        return null;\n    }\n}`,
+    methodName: "getIntersectionNode",
+    archetype: "INTERSECTION_LINKED_LIST",
+    testCases: [
+      { input: "4 1 8 4 5\n5 6 1 8 4 5\n2 3", expectedOutput: "8", hidden: false },
+      { input: "1 9 1 2 4\n3 2 4\n3 1", expectedOutput: "2", hidden: false },
+      { input: "2 6 4\n1 5\n-1 -1", expectedOutput: "No intersection", hidden: false },
+      { input: "1 2\n3 4\n-1 -1", expectedOutput: "No intersection", hidden: true },
+      { input: "3\n2 3\n0 1", expectedOutput: "3", hidden: true },
+      { input: "1 3 5 7 9\n2 4 7 9\n3 2", expectedOutput: "7", hidden: true },
+      { input: "10 20 30\n5 10 20 30\n0 1", expectedOutput: "10", hidden: true },
+      { input: "7 8 9\n1 2 3\n-1 -1", expectedOutput: "No intersection", hidden: true }
+    ]
+  },
+  {
+    id: 50,
+    title: "Rotate List",
+    difficulty: "MEDIUM",
+    category: "LINKED_LIST",
+    description: "Given the head of a linked list, rotate the list to the right by k places.",
+    constraints: "The number of nodes in the list is in the range [0, 500].\n-100 <= Node.val <= 100\n0 <= k <= 2 * 10^9",
+    starterCode: `/**\n * Definition for singly-linked list.\n * public class ListNode {\n *     int val;\n *     ListNode next;\n *     ListNode() {}\n *     ListNode(int val) { this.val = val; }\n *     ListNode(int val, ListNode next) { this.val = val; this.next = next; }\n * }\n */\nclass Solution {\n    public ListNode rotateRight(ListNode head, int k) {\n        // Write your solution here\n        return null;\n    }\n}`,
+    methodName: "rotateRight",
+    archetype: "LINKED_LIST_AND_INT_TO_LINKED_LIST",
+    testCases: [
+      { input: "1 2 3 4 5\n2", expectedOutput: "4 5 1 2 3", hidden: false },
+      { input: "0 1 2\n4", expectedOutput: "2 0 1", hidden: false },
+      { input: "\n0", expectedOutput: "", hidden: false },
+      { input: "1\n99", expectedOutput: "1", hidden: true },
+      { input: "1 2\n1", expectedOutput: "2 1", hidden: true },
+      { input: "1 2\n2", expectedOutput: "1 2", hidden: true },
+      { input: "1 2 3\n3", expectedOutput: "1 2 3", hidden: true },
+      { input: "1 2 3 4\n5", expectedOutput: "4 1 2 3", hidden: true }
+    ]
+  },
+  {
+    id: 51,
+    title: "Reorder List",
+    difficulty: "MEDIUM",
+    category: "LINKED_LIST",
+    description: "You are given the head of a singly linked-list: L0 → L1 → … → Ln - 1 → Ln. Reorder the list to be on the following form: L0 → Ln → L1 → Ln - 1 → L2 → Ln - 2 → … You may not modify the values in the list's nodes. Only nodes themselves may be changed.",
+    constraints: "The number of nodes in the list is in the range [1, 5 * 10^4].\n1 <= Node.val <= 1000",
+    starterCode: `/**\n * Definition for singly-linked list.\n * public class ListNode {\n *     int val;\n *     ListNode next;\n *     ListNode() {}\n *     ListNode(int val) { this.val = val; }\n *     ListNode(int val, ListNode next) { this.val = val; this.next = next; }\n * }\n */\nclass Solution {\n    public void reorderList(ListNode head) {\n        // Write your solution here\n    }\n}`,
+    methodName: "reorderList",
+    archetype: "LINKED_LIST_IN_PLACE",
+    testCases: [
+      { input: "1 2 3 4", expectedOutput: "1 4 2 3", hidden: false },
+      { input: "1 2 3 4 5", expectedOutput: "1 5 2 4 3", hidden: false },
+      { input: "1", expectedOutput: "1", hidden: false },
+      { input: "1 2", expectedOutput: "1 2", hidden: true },
+      { input: "1 2 3", expectedOutput: "1 3 2", hidden: true },
+      { input: "10 20 30 40 50 60", expectedOutput: "10 60 20 50 30 40", hidden: true },
+      { input: "1 1 2 2", expectedOutput: "1 2 1 2", hidden: true },
+      { input: "5 4 3 2 1", expectedOutput: "5 1 4 2 3", hidden: true }
+    ]
+  }
+];

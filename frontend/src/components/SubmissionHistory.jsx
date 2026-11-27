@@ -1,5 +1,17 @@
 import React from 'react'
 
+const LANGUAGE_DISPLAY_NAMES = {
+  'JAVA': '☕ Java 17',
+  'PYTHON': '🐍 Python 3',
+  'CPP': '⚡ C++17',
+  'C': '🔵 C',
+  'JAVASCRIPT': '🟨 JavaScript',
+  'Java': '☕ Java 17',
+  'Python': '🐍 Python 3',
+  'C++': '⚡ C++17',
+  'JavaScript': '🟨 JavaScript',
+}
+
 /**
  * Renders a list of recent submissions for the problem.
  * @param {{
@@ -94,7 +106,7 @@ export default function SubmissionHistory({ submissions = [], isLoading = false 
                 {sub.status}
               </span>
               <span style={{ color: 'var(--text-secondary)', fontFamily: 'var(--font-mono)' }}>
-                {sub.language}
+                {LANGUAGE_DISPLAY_NAMES[sub.language] || sub.language}
               </span>
               {sub.passedTests != null && sub.totalTests != null && (
                 <span style={{ color: 'var(--text-muted)', fontSize: '0.8rem' }}>

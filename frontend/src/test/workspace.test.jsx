@@ -59,9 +59,10 @@ vi.mock('../services/progressService', () => ({
 
 // Mock Monaco Editor for JSDOM test environment
 vi.mock('@monaco-editor/react', () => ({
-  default: ({ value, onChange }) => (
+  default: ({ value, onChange, language }) => (
     <textarea
       data-testid="monaco-mock-editor"
+      data-language={language}
       value={value}
       onChange={(e) => onChange(e.target.value)}
     />
@@ -220,6 +221,40 @@ describe('Phase 9.2 — Coding Problem Workspace Test Suite', () => {
       const links = screen.getAllByRole('link', { name: /two sum|solve/i })
       expect(links.some((l) => l.getAttribute('href') === '/problems/1')).toBe(true)
     })
+
+    it('handles 100 problems and pagination properly', async () => {
+      const hundredProblems = Array.from({ length: 100 }, (_, i) => ({
+        id: i + 1,
+        title: `Problem ${i + 1}`,
+        difficulty: i < 36 ? 'EASY' : i < 95 ? 'MEDIUM' : 'HARD',
+        category: i % 2 === 0 ? 'ARRAY' : 'STRING',
+        description: `Description for problem ${i + 1}`,
+        starterCode: 'class Solution {}',
+        constraints: '1 <= n <= 10^4',
+        solved: i < 5,
+      }))
+
+      problemService.getProblems.mockResolvedValueOnce(hundredProblems)
+
+      render(
+        <MemoryRouter initialEntries={['/problems']}>
+          <AuthProvider>
+            <ProblemsPage />
+          </AuthProvider>
+        </MemoryRouter>
+      )
+
+      expect(await screen.findByText('Problem 1')).toBeInTheDocument()
+      expect(screen.getByText('Problem 20')).toBeInTheDocument()
+      expect(screen.queryByText('Problem 21')).not.toBeInTheDocument()
+
+      // Next page
+      const nextBtn = screen.getByRole('button', { name: /next →/i })
+      fireEvent.click(nextBtn)
+
+      expect(screen.getByText('Problem 21')).toBeInTheDocument()
+      expect(screen.queryByText('Problem 1')).not.toBeInTheDocument()
+    })
   })
 
   // ============================================================================
@@ -292,7 +327,7 @@ describe('Phase 9.2 — Coding Problem Workspace Test Suite', () => {
         <LanguageSelector
           selectedLanguage="Java"
           onLanguageChange={handleLanguageChange}
-          availableLanguages={['Java']}
+          availableLanguages={['Java', 'Python', 'C++', 'C', 'JavaScript']}
           disabled={false}
         />
       )
@@ -303,21 +338,26 @@ describe('Phase 9.2 — Coding Problem Workspace Test Suite', () => {
       expect(select).not.toBeDisabled()
       expect(screen.getByLabelText(/language:/i)).toBe(select)
 
-      fireEvent.change(select, { target: { value: 'Java' } })
-      expect(handleLanguageChange).toHaveBeenCalledWith('Java')
+      const options = screen.getAllByRole('option')
+      expect(options).toHaveLength(5)
+      expect(options.map(o => o.value)).toEqual(['Java', 'Python', 'C++', 'C', 'JavaScript'])
+
+      fireEvent.change(select, { target: { value: 'Python' } })
+      expect(handleLanguageChange).toHaveBeenCalledWith('Python')
 
       rerender(
         <LanguageSelector
-          selectedLanguage="Java"
+          selectedLanguage="Python"
           onLanguageChange={handleLanguageChange}
-          availableLanguages={['Java']}
+          availableLanguages={['Java', 'Python', 'C++', 'C', 'JavaScript']}
           disabled={true}
         />
       )
       expect(select).toBeDisabled()
+      expect(select).toHaveValue('Python')
     })
 
-    it('renders language selector and verifies Java is selected by default with no unsupported languages', async () => {
+    it('renders language selector, supports all 5 languages, switches templates and preserves edited code across language switches', async () => {
       problemService.getProblemById.mockResolvedValueOnce(mockProblems[0])
       problemService.getProblemTestCases.mockResolvedValueOnce(mockTestCases)
       submissionService.getUserSubmissions.mockResolvedValueOnce([])
@@ -338,17 +378,44 @@ describe('Phase 9.2 — Coding Problem Workspace Test Suite', () => {
       expect(select).toBeInTheDocument()
       expect(select).toHaveValue('Java')
 
-      // Verify only Java is in the options and does not pretend Python/C++ are supported
+      // Verify all 5 languages are available in the dropdown
       const options = screen.getAllByRole('option')
-      expect(options).toHaveLength(1)
-      expect(options[0]).toHaveValue('Java')
-      expect(options[0]).toHaveTextContent('Java')
-      expect(screen.queryByText(/python/i)).not.toBeInTheDocument()
-      expect(screen.queryByText(/c\+\+/i)).not.toBeInTheDocument()
+      expect(options).toHaveLength(5)
+      expect(options.map(o => o.value)).toEqual(['Java', 'Python', 'C++', 'C', 'JavaScript'])
 
-      // Ensure Java can be selected
-      fireEvent.change(select, { target: { value: 'Java' } })
-      expect(select).toHaveValue('Java')
+      // Check default editor language and code
+      const editor = screen.getByTestId('monaco-mock-editor')
+      expect(editor).toHaveAttribute('data-language', 'java')
+      expect(editor.value).toContain('public int[] twoSum')
+
+      // Switch to Python
+      fireEvent.change(select, { target: { value: 'Python' } })
+      expect(select).toHaveValue('Python')
+      expect(editor).toHaveAttribute('data-language', 'python')
+      expect(editor.value).toContain('def twoSum')
+
+      // Type custom Python code
+      const customPython = 'class Solution:\n    def twoSum(self, nums, target):\n        return [0, 1]'
+      fireEvent.change(editor, { target: { value: customPython } })
+      expect(editor.value).toBe(customPython)
+
+      // Switch to C++
+      fireEvent.change(select, { target: { value: 'C++' } })
+      expect(select).toHaveValue('C++')
+      expect(editor).toHaveAttribute('data-language', 'cpp')
+      expect(editor.value).toContain('vector<int>')
+
+      // Switch back to Python and verify custom typed code is preserved
+      fireEvent.change(select, { target: { value: 'Python' } })
+      expect(select).toHaveValue('Python')
+      expect(editor).toHaveAttribute('data-language', 'python')
+      expect(editor.value).toBe(customPython)
+
+      // Test reset button resets back to default Python template
+      const resetBtn = screen.getByRole('button', { name: /reset/i })
+      fireEvent.click(resetBtn)
+      expect(editor.value).toContain('def twoSum')
+      expect(editor.value).not.toBe(customPython)
     })
 
     it('submits solution using the selected language from React state', async () => {
@@ -358,7 +425,7 @@ describe('Phase 9.2 — Coding Problem Workspace Test Suite', () => {
       submissionService.createSubmission.mockResolvedValueOnce({
         id: 77,
         status: 'ACCEPTED',
-        language: 'Java',
+        language: 'Python',
         passedTests: 2,
         totalTests: 2,
       })
@@ -376,7 +443,8 @@ describe('Phase 9.2 — Coding Problem Workspace Test Suite', () => {
       await screen.findByRole('heading', { name: 'Two Sum' })
 
       const select = screen.getByRole('combobox', { name: /programming language/i })
-      expect(select).toHaveValue('Java')
+      fireEvent.change(select, { target: { value: 'Python' } })
+      expect(select).toHaveValue('Python')
 
       const submitBtn = screen.getByRole('button', { name: /submit solution/i })
       fireEvent.click(submitBtn)
@@ -385,7 +453,7 @@ describe('Phase 9.2 — Coding Problem Workspace Test Suite', () => {
         expect(submissionService.createSubmission).toHaveBeenCalledWith(
           expect.objectContaining({
             problemId: '1',
-            language: 'Java',
+            language: 'Python',
           })
         )
       })
@@ -877,14 +945,14 @@ describe('Phase 9.2 — Coding Problem Workspace Test Suite', () => {
       expect(inputArea.value).toBe('2 7 11 15\n9')
     })
 
-    it('triggers transient Run Code without creating a submission record', async () => {
+    it('triggers transient Run Code without creating a submission record and renders Accepted status (Case A: output "-1")', async () => {
       codeService.runCode.mockResolvedValueOnce({
-        status: 'SUCCESS',
-        stdout: '0 1',
-        compilerDiagnostics: null,
-        runtimeDiagnostics: null,
-        executionTimeMs: 42,
-        memoryUsedKb: 31200,
+        status: 'ACCEPTED',
+        output: '-1',
+        compilerOutput: null,
+        errorMessage: null,
+        executionTimeMs: 160,
+        memoryUsedKb: 35188,
       })
 
       render(
@@ -902,7 +970,7 @@ describe('Phase 9.2 — Coding Problem Workspace Test Suite', () => {
       const runButton = screen.getByTestId('run-code-button')
       fireEvent.click(runButton)
 
-      // Confirm codeService.runCode was called with problemId, language, sourceCode, and custom input
+      // Confirm codeService.runCode was called exactly once with problemId, language, sourceCode, and custom input
       await waitFor(() => {
         expect(codeService.runCode).toHaveBeenCalledTimes(1)
         expect(codeService.runCode).toHaveBeenCalledWith({
@@ -916,21 +984,23 @@ describe('Phase 9.2 — Coding Problem Workspace Test Suite', () => {
       // Strictly confirm submissionService.createSubmission was NEVER called
       expect(submissionService.createSubmission).not.toHaveBeenCalled()
 
-      // Confirm successful execution results render
-      expect(await screen.findByTestId('run-status-banner')).toHaveTextContent(/execution successful/i)
-      expect(screen.getByTestId('run-stdout')).toHaveTextContent('0 1')
-      expect(screen.getAllByText(/42 ms/)[0]).toBeInTheDocument()
-      expect(screen.getAllByText(/31200 KB/)[0]).toBeInTheDocument()
+      // Confirm Accepted execution results render (NOT Runtime Error)
+      const banner = await screen.findByTestId('run-status-banner')
+      expect(banner).toHaveTextContent(/accepted/i)
+      expect(banner).not.toHaveTextContent(/runtime error/i)
+      expect(screen.getByTestId('run-stdout')).toHaveTextContent('-1')
+      expect(screen.getAllByText(/160 ms/)[0]).toBeInTheDocument()
+      expect(screen.getAllByText(/35188 KB/)[0]).toBeInTheDocument()
     })
 
-    it('renders compile error diagnostics when Run Code fails to compile', async () => {
+    it('renders Wrong Answer verdict when Run Code returns WRONG_ANSWER (Case B: output "5")', async () => {
       codeService.runCode.mockResolvedValueOnce({
-        status: 'COMPILATION_ERROR',
-        stdout: '',
-        compilerDiagnostics: 'Solution.java:5: error: cannot find symbol\n  symbol: variable nonExistent',
-        runtimeDiagnostics: null,
-        executionTimeMs: 12,
-        memoryUsedKb: 0,
+        status: 'WRONG_ANSWER',
+        output: '5',
+        compilerOutput: null,
+        errorMessage: null,
+        executionTimeMs: 100,
+        memoryUsedKb: 20000,
       })
 
       render(
@@ -947,19 +1017,51 @@ describe('Phase 9.2 — Coding Problem Workspace Test Suite', () => {
 
       fireEvent.click(screen.getByTestId('run-code-button'))
 
-      expect(await screen.findByTestId('run-status-banner')).toHaveTextContent(/compile error/i)
-      expect(screen.getByTestId('run-compiler-diagnostics')).toHaveTextContent(/cannot find symbol/i)
+      const banner = await screen.findByTestId('run-status-banner')
+      expect(banner).toHaveTextContent(/wrong answer/i)
+      expect(banner).not.toHaveTextContent(/runtime error/i)
+      expect(screen.getByTestId('run-stdout')).toHaveTextContent('5')
       expect(submissionService.createSubmission).not.toHaveBeenCalled()
     })
 
-    it('renders runtime error diagnostics when Run Code throws an exception', async () => {
+    it('renders Compile Error diagnostics when Run Code fails to compile (Case C: COMPILE_ERROR)', async () => {
+      codeService.runCode.mockResolvedValueOnce({
+        status: 'COMPILE_ERROR',
+        output: '',
+        compilerOutput: 'compilation failed',
+        errorMessage: null,
+        executionTimeMs: 50,
+        memoryUsedKb: 10000,
+      })
+
+      render(
+        <MemoryRouter initialEntries={['/problems/1']}>
+          <AuthProvider>
+            <Routes>
+              <Route path="/problems/:problemId" element={<ProblemWorkspacePage />} />
+            </Routes>
+          </AuthProvider>
+        </MemoryRouter>
+      )
+
+      await screen.findByRole('heading', { name: 'Two Sum' })
+
+      fireEvent.click(screen.getByTestId('run-code-button'))
+
+      const banner = await screen.findByTestId('run-status-banner')
+      expect(banner).toHaveTextContent(/compile error/i)
+      expect(screen.getByTestId('run-compiler-diagnostics')).toHaveTextContent(/compilation failed/i)
+      expect(submissionService.createSubmission).not.toHaveBeenCalled()
+    })
+
+    it('renders Runtime Error diagnostics when Run Code throws an exception (Case D: RUNTIME_ERROR)', async () => {
       codeService.runCode.mockResolvedValueOnce({
         status: 'RUNTIME_ERROR',
-        stdout: '',
-        compilerDiagnostics: null,
-        runtimeDiagnostics: 'java.lang.ArrayIndexOutOfBoundsException: Index 5 out of bounds for length 4',
-        executionTimeMs: 35,
-        memoryUsedKb: 28400,
+        output: '',
+        compilerOutput: null,
+        errorMessage: 'Runtime exception',
+        executionTimeMs: 50,
+        memoryUsedKb: 10000,
       })
 
       render(
@@ -976,19 +1078,20 @@ describe('Phase 9.2 — Coding Problem Workspace Test Suite', () => {
 
       fireEvent.click(screen.getByTestId('run-code-button'))
 
-      expect(await screen.findByTestId('run-status-banner')).toHaveTextContent(/runtime error/i)
-      expect(screen.getByTestId('run-runtime-diagnostics')).toHaveTextContent(/ArrayIndexOutOfBoundsException/i)
+      const banner = await screen.findByTestId('run-status-banner')
+      expect(banner).toHaveTextContent(/runtime error/i)
+      expect(screen.getByTestId('run-runtime-diagnostics')).toHaveTextContent(/Runtime exception/i)
       expect(submissionService.createSubmission).not.toHaveBeenCalled()
     })
 
-    it('renders timeout verdict when Run Code exceeds time limit', async () => {
+    it('renders timeout verdict when Run Code exceeds time limit (Case E: TIME_LIMIT_EXCEEDED)', async () => {
       codeService.runCode.mockResolvedValueOnce({
         status: 'TIME_LIMIT_EXCEEDED',
-        stdout: '',
-        compilerDiagnostics: null,
-        runtimeDiagnostics: 'Execution timed out after 5000ms',
-        executionTimeMs: 5002,
-        memoryUsedKb: 24500,
+        output: '',
+        compilerOutput: null,
+        errorMessage: 'Execution timed out',
+        executionTimeMs: 3000,
+        memoryUsedKb: 20000,
       })
 
       render(
@@ -1005,8 +1108,87 @@ describe('Phase 9.2 — Coding Problem Workspace Test Suite', () => {
 
       fireEvent.click(screen.getByTestId('run-code-button'))
 
-      expect(await screen.findByTestId('run-status-banner')).toHaveTextContent(/time limit exceeded/i)
+      const banner = await screen.findByTestId('run-status-banner')
+      expect(banner).toHaveTextContent(/time limit exceeded/i)
+      expect(screen.getByTestId('run-runtime-diagnostics')).toHaveTextContent(/Execution timed out/i)
       expect(submissionService.createSubmission).not.toHaveBeenCalled()
+    })
+
+    it('renders Execution Error when Run Code returns ERROR status', async () => {
+      codeService.runCode.mockResolvedValueOnce({
+        status: 'ERROR',
+        output: '',
+        compilerOutput: null,
+        errorMessage: 'Internal infrastructure error',
+        executionTimeMs: 10,
+        memoryUsedKb: 5000,
+      })
+
+      render(
+        <MemoryRouter initialEntries={['/problems/1']}>
+          <AuthProvider>
+            <Routes>
+              <Route path="/problems/:problemId" element={<ProblemWorkspacePage />} />
+            </Routes>
+          </AuthProvider>
+        </MemoryRouter>
+      )
+
+      await screen.findByRole('heading', { name: 'Two Sum' })
+
+      fireEvent.click(screen.getByTestId('run-code-button'))
+
+      const banner = await screen.findByTestId('run-status-banner')
+      expect(banner).toHaveTextContent(/execution error/i)
+      expect(banner).not.toHaveTextContent(/runtime error/i)
+      expect(submissionService.createSubmission).not.toHaveBeenCalled()
+    })
+
+    it('clears previous run result when a new Run Code request is initiated', async () => {
+      // First run: returns RUNTIME_ERROR
+      codeService.runCode.mockResolvedValueOnce({
+        status: 'RUNTIME_ERROR',
+        output: '',
+        compilerOutput: null,
+        errorMessage: 'Initial runtime failure',
+        executionTimeMs: 40,
+        memoryUsedKb: 12000,
+      })
+
+      render(
+        <MemoryRouter initialEntries={['/problems/1']}>
+          <AuthProvider>
+            <Routes>
+              <Route path="/problems/:problemId" element={<ProblemWorkspacePage />} />
+            </Routes>
+          </AuthProvider>
+        </MemoryRouter>
+      )
+
+      await screen.findByRole('heading', { name: 'Two Sum' })
+
+      const runButton = screen.getByTestId('run-code-button')
+      fireEvent.click(runButton)
+
+      const banner1 = await screen.findByTestId('run-status-banner')
+      expect(banner1).toHaveTextContent(/runtime error/i)
+
+      // Second run: returns ACCEPTED
+      codeService.runCode.mockResolvedValueOnce({
+        status: 'ACCEPTED',
+        output: '42',
+        compilerOutput: null,
+        errorMessage: null,
+        executionTimeMs: 80,
+        memoryUsedKb: 15000,
+      })
+
+      fireEvent.click(runButton)
+
+      const banner2 = await screen.findByTestId('run-status-banner')
+      expect(banner2).toHaveTextContent(/accepted/i)
+      expect(banner2).not.toHaveTextContent(/runtime error/i)
+      expect(screen.getByTestId('run-stdout')).toHaveTextContent('42')
     })
 
     it('disables both Run Code and Submit buttons while Run Code is active', async () => {
@@ -1122,7 +1304,7 @@ describe('Phase 9.2 — Coding Problem Workspace Test Suite', () => {
       // Click Submit Solution button -> performs submission and displays results
       fireEvent.click(screen.getByTestId('submit-solution-button'))
 
-      expect(await screen.findByText(/accepted/i)).toBeInTheDocument()
+      expect(await screen.findByRole('heading', { name: /accepted/i })).toBeInTheDocument()
       expect(screen.getByText(/2 \/ 2/)).toBeInTheDocument()
 
       // Switch back to Testcase tab
@@ -1241,6 +1423,1045 @@ describe('Phase 9.2 — Coding Problem Workspace Test Suite', () => {
         expect(screen.getByText('Browse Problems')).toBeInTheDocument()
         expect(screen.getByText('Submission History')).toBeInTheDocument()
         expect(screen.getByText('View Progress')).toBeInTheDocument()
+      })
+    })
+  })
+
+  // ============================================================================
+  // PHASE 9.4: LEETCODE-STYLE TESTCASE EVALUATION PANEL
+  // ============================================================================
+  describe('Phase 9.4 — LeetCode-Style Testcase Evaluation Panel', () => {
+    beforeEach(() => {
+      problemService.getProblemById.mockResolvedValue(mockProblems[0])
+      problemService.getProblemTestCases.mockResolvedValue(mockTestCases)
+      submissionService.getUserSubmissions.mockResolvedValue([])
+    })
+
+    it('1. Accepted testcase: renders Accepted status badge and matching I/O', async () => {
+      submissionService.createSubmission.mockResolvedValueOnce({
+        id: 201,
+        problemId: 1,
+        status: 'ACCEPTED',
+        executionTimeMs: 40,
+        passedTests: 1,
+        totalTests: 1,
+        testResults: [
+          {
+            testCaseNumber: 1,
+            testCaseId: 101,
+            status: 'PASSED',
+            input: '"()"',
+            actualOutput: 'True',
+            expectedOutput: 'True',
+            executionTimeMs: 40,
+            hidden: false,
+          },
+        ],
+      })
+
+      render(
+        <MemoryRouter initialEntries={['/problems/1']}>
+          <AuthProvider>
+            <Routes>
+              <Route path="/problems/:id" element={<ProblemWorkspacePage />} />
+            </Routes>
+          </AuthProvider>
+        </MemoryRouter>
+      )
+
+      await screen.findByRole('heading', { name: 'Two Sum' })
+      fireEvent.click(screen.getByTestId('submit-solution-button'))
+
+      expect(await screen.findByRole('heading', { name: /accepted/i })).toBeInTheDocument()
+      expect(screen.getByTestId('test-case-pill-1')).toHaveTextContent(/accepted/i)
+      expect(screen.getByTestId('selected-case-input')).toHaveTextContent('"()"')
+      expect(screen.getByTestId('selected-case-actual-output')).toHaveTextContent('True')
+      expect(screen.getByTestId('selected-case-expected-output')).toHaveTextContent('True')
+    })
+
+    it('2. Wrong Answer testcase: renders Wrong Answer status badge and mismatching I/O', async () => {
+      submissionService.createSubmission.mockResolvedValueOnce({
+        id: 202,
+        problemId: 1,
+        status: 'WRONG_ANSWER',
+        executionTimeMs: 45,
+        passedTests: 0,
+        totalTests: 1,
+        testResults: [
+          {
+            testCaseNumber: 1,
+            testCaseId: 101,
+            status: 'WRONG_ANSWER',
+            input: '"()"',
+            actualOutput: 'False',
+            expectedOutput: 'True',
+            executionTimeMs: 45,
+            hidden: false,
+          },
+        ],
+      })
+
+      render(
+        <MemoryRouter initialEntries={['/problems/1']}>
+          <AuthProvider>
+            <Routes>
+              <Route path="/problems/:id" element={<ProblemWorkspacePage />} />
+            </Routes>
+          </AuthProvider>
+        </MemoryRouter>
+      )
+
+      await screen.findByRole('heading', { name: 'Two Sum' })
+      fireEvent.click(screen.getByTestId('submit-solution-button'))
+
+      expect(await screen.findByRole('heading', { name: /wrong answer/i })).toBeInTheDocument()
+      expect(screen.getByTestId('test-case-pill-1')).toHaveTextContent(/wrong answer/i)
+      expect(screen.getByTestId('selected-case-input')).toHaveTextContent('"()"')
+      expect(screen.getByTestId('selected-case-actual-output')).toHaveTextContent('False')
+      expect(screen.getByTestId('selected-case-expected-output')).toHaveTextContent('True')
+    })
+
+    it('3. Mixed testcase results: displays all testcases and allows switching between cases', async () => {
+      submissionService.createSubmission.mockResolvedValueOnce({
+        id: 203,
+        problemId: 1,
+        status: 'WRONG_ANSWER',
+        executionTimeMs: 120,
+        passedTests: 2,
+        totalTests: 3,
+        testResults: [
+          {
+            testCaseNumber: 1,
+            testCaseId: 101,
+            status: 'PASSED',
+            input: '"()"',
+            actualOutput: 'True',
+            expectedOutput: 'True',
+            hidden: false,
+          },
+          {
+            testCaseNumber: 2,
+            testCaseId: 102,
+            status: 'WRONG_ANSWER',
+            input: '"()[]{}"',
+            actualOutput: 'False',
+            expectedOutput: 'True',
+            hidden: false,
+          },
+          {
+            testCaseNumber: 3,
+            testCaseId: 103,
+            status: 'PASSED',
+            input: '"(]"',
+            actualOutput: 'False',
+            expectedOutput: 'False',
+            hidden: false,
+          },
+        ],
+      })
+
+      render(
+        <MemoryRouter initialEntries={['/problems/1']}>
+          <AuthProvider>
+            <Routes>
+              <Route path="/problems/:id" element={<ProblemWorkspacePage />} />
+            </Routes>
+          </AuthProvider>
+        </MemoryRouter>
+      )
+
+      await screen.findByRole('heading', { name: 'Two Sum' })
+      fireEvent.click(screen.getByTestId('submit-solution-button'))
+
+      expect(await screen.findByRole('heading', { name: /wrong answer/i })).toBeInTheDocument()
+      expect(screen.getByText(/2 \/ 3/)).toBeInTheDocument()
+
+      // Confirm all 3 case pills exist with individual status
+      expect(screen.getByTestId('test-case-pill-1')).toHaveTextContent(/accepted/i)
+      expect(screen.getByTestId('test-case-pill-2')).toHaveTextContent(/wrong answer/i)
+      expect(screen.getByTestId('test-case-pill-3')).toHaveTextContent(/accepted/i)
+
+      // Initially Case 1 is selected
+      expect(screen.getByTestId('selected-case-input')).toHaveTextContent('"()"')
+
+      // Switch to Case 2
+      fireEvent.click(screen.getByTestId('test-case-pill-2'))
+      expect(screen.getByTestId('selected-case-input')).toHaveTextContent('"()[]{}"')
+      expect(screen.getByTestId('selected-case-actual-output')).toHaveTextContent('False')
+      expect(screen.getByTestId('selected-case-expected-output')).toHaveTextContent('True')
+
+      // Switch to Case 3
+      fireEvent.click(screen.getByTestId('test-case-pill-3'))
+      expect(screen.getByTestId('selected-case-input')).toHaveTextContent('"(]"')
+      expect(screen.getByTestId('selected-case-actual-output')).toHaveTextContent('False')
+      expect(screen.getByTestId('selected-case-expected-output')).toHaveTextContent('False')
+    })
+
+    it('4. Public expected output displayed: shows expected value for public testcases', async () => {
+      submissionService.createSubmission.mockResolvedValueOnce({
+        id: 204,
+        problemId: 1,
+        status: 'ACCEPTED',
+        passedTests: 1,
+        totalTests: 1,
+        testResults: [
+          {
+            testCaseNumber: 1,
+            testCaseId: 101,
+            status: 'PASSED',
+            input: '2 7 11 15\n9',
+            actualOutput: '0 1',
+            expectedOutput: '0 1',
+            hidden: false,
+          },
+        ],
+      })
+
+      render(
+        <MemoryRouter initialEntries={['/problems/1']}>
+          <AuthProvider>
+            <Routes>
+              <Route path="/problems/:id" element={<ProblemWorkspacePage />} />
+            </Routes>
+          </AuthProvider>
+        </MemoryRouter>
+      )
+
+      await screen.findByRole('heading', { name: 'Two Sum' })
+      fireEvent.click(screen.getByTestId('submit-solution-button'))
+
+      expect(await screen.findByRole('heading', { name: /accepted/i })).toBeInTheDocument()
+      expect(screen.getByTestId('selected-case-expected-output')).toHaveTextContent('0 1')
+    })
+
+    it('5. Hidden expected output not displayed: displays "Hidden" for hidden testcases', async () => {
+      submissionService.createSubmission.mockResolvedValueOnce({
+        id: 205,
+        problemId: 1,
+        status: 'WRONG_ANSWER',
+        passedTests: 0,
+        totalTests: 2,
+        testResults: [
+          {
+            testCaseNumber: 1,
+            testCaseId: 101,
+            status: 'PASSED',
+            input: '2 7 11 15\n9',
+            actualOutput: '0 1',
+            expectedOutput: '0 1',
+            hidden: false,
+          },
+          {
+            testCaseNumber: 2,
+            testCaseId: 102,
+            status: 'WRONG_ANSWER',
+            input: '...',
+            actualOutput: 'False',
+            expectedOutput: null,
+            hidden: true,
+          },
+        ],
+      })
+
+      render(
+        <MemoryRouter initialEntries={['/problems/1']}>
+          <AuthProvider>
+            <Routes>
+              <Route path="/problems/:id" element={<ProblemWorkspacePage />} />
+            </Routes>
+          </AuthProvider>
+        </MemoryRouter>
+      )
+
+      await screen.findByRole('heading', { name: 'Two Sum' })
+      fireEvent.click(screen.getByTestId('submit-solution-button'))
+
+      expect(await screen.findByRole('heading', { name: /wrong answer/i })).toBeInTheDocument()
+
+      // Switch to hidden Case 2
+      fireEvent.click(screen.getByTestId('test-case-pill-2'))
+
+      // Must display "Hidden" and not expose database expected output
+      expect(screen.getByTestId('selected-case-expected-output')).toHaveTextContent('Hidden')
+      expect(screen.queryByText('super_secret_expected_output')).not.toBeInTheDocument()
+    })
+
+    it('6. Overall verdict calculated and displayed correctly', async () => {
+      // All pass -> ACCEPTED
+      submissionService.createSubmission.mockResolvedValueOnce({
+        id: 206,
+        problemId: 1,
+        status: 'ACCEPTED',
+        passedTests: 3,
+        totalTests: 3,
+        testResults: [
+          { testCaseNumber: 1, status: 'PASSED', hidden: false, actualOutput: '0 1', expectedOutput: '0 1' },
+          { testCaseNumber: 2, status: 'PASSED', hidden: false, actualOutput: '1 2', expectedOutput: '1 2' },
+          { testCaseNumber: 3, status: 'PASSED', hidden: true, actualOutput: '2 3', expectedOutput: null },
+        ],
+      })
+
+      render(
+        <MemoryRouter initialEntries={['/problems/1']}>
+          <AuthProvider>
+            <Routes>
+              <Route path="/problems/:id" element={<ProblemWorkspacePage />} />
+            </Routes>
+          </AuthProvider>
+        </MemoryRouter>
+      )
+
+      await screen.findByRole('heading', { name: 'Two Sum' })
+      fireEvent.click(screen.getByTestId('submit-solution-button'))
+
+      expect(await screen.findByRole('heading', { name: /accepted/i })).toBeInTheDocument()
+      expect(screen.getByText(/test cases passed/i)).toHaveTextContent('3 / 3 test cases passed')
+    })
+  })
+
+  describe('Phase 9.3 — LeetCode-Style Testcase Evaluation & UI State Integrity', () => {
+    it('1. Case with ACCEPTED displays ✓ Accepted in Testcase tab', async () => {
+      submissionService.createSubmission.mockResolvedValueOnce({
+        id: 301,
+        problemId: 1,
+        status: 'WRONG_ANSWER',
+        passedTests: 1,
+        totalTests: 2,
+        testResults: [
+          {
+            testCaseNumber: 1,
+            testCaseId: 101,
+            status: 'PASSED',
+            input: '2 7 11 15\n9',
+            actualOutput: '0 1',
+            expectedOutput: '0 1',
+            hidden: false,
+            executionTimeMs: 45,
+            memoryUsedKb: 8192,
+          },
+          {
+            testCaseNumber: 2,
+            testCaseId: 102,
+            status: 'WRONG_ANSWER',
+            input: '3 2 4\n6',
+            actualOutput: '0',
+            expectedOutput: '1 2',
+            hidden: false,
+            executionTimeMs: 50,
+            memoryUsedKb: 8808,
+          },
+        ],
+      })
+
+      render(
+        <MemoryRouter initialEntries={['/problems/1']}>
+          <AuthProvider>
+            <Routes>
+              <Route path="/problems/:id" element={<ProblemWorkspacePage />} />
+            </Routes>
+          </AuthProvider>
+        </MemoryRouter>
+      )
+
+      await screen.findByRole('heading', { name: 'Two Sum' })
+      fireEvent.click(screen.getByTestId('submit-solution-button'))
+      await screen.findByRole('heading', { name: /wrong answer/i })
+
+      // Switch to Testcase tab
+      fireEvent.click(screen.getByTestId('tab-testcase'))
+
+      // Click Case 1 (Accepted)
+      fireEvent.click(screen.getByTestId('case-button-1'))
+
+      const banner = screen.getByTestId('testcase-status-banner')
+      expect(banner).toHaveTextContent(/accepted/i)
+      expect(banner).not.toHaveTextContent(/wrong answer/i)
+    })
+
+    it('2. Case with WRONG_ANSWER displays ✗ Wrong Answer in Testcase tab', async () => {
+      submissionService.createSubmission.mockResolvedValueOnce({
+        id: 302,
+        problemId: 1,
+        status: 'WRONG_ANSWER',
+        passedTests: 1,
+        totalTests: 2,
+        testResults: [
+          {
+            testCaseNumber: 1,
+            testCaseId: 101,
+            status: 'PASSED',
+            input: '2 7 11 15\n9',
+            actualOutput: '0 1',
+            expectedOutput: '0 1',
+            hidden: false,
+          },
+          {
+            testCaseNumber: 2,
+            testCaseId: 102,
+            status: 'WRONG_ANSWER',
+            input: '3 2 4\n6',
+            actualOutput: '0',
+            expectedOutput: '1 2',
+            hidden: false,
+            executionTimeMs: 50,
+            memoryUsedKb: 8808,
+          },
+        ],
+      })
+
+      render(
+        <MemoryRouter initialEntries={['/problems/1']}>
+          <AuthProvider>
+            <Routes>
+              <Route path="/problems/:id" element={<ProblemWorkspacePage />} />
+            </Routes>
+          </AuthProvider>
+        </MemoryRouter>
+      )
+
+      await screen.findByRole('heading', { name: 'Two Sum' })
+      fireEvent.click(screen.getByTestId('submit-solution-button'))
+      await screen.findByRole('heading', { name: /wrong answer/i })
+
+      // Switch to Testcase tab
+      fireEvent.click(screen.getByTestId('tab-testcase'))
+
+      // Case 2 is selected (or select it explicitly)
+      fireEvent.click(screen.getByTestId('case-button-2'))
+
+      const banner = screen.getByTestId('testcase-status-banner')
+      expect(banner).toHaveTextContent(/wrong answer/i)
+      expect(banner).not.toHaveTextContent(/accepted/i)
+    })
+
+    it('3. Wrong testcase displays Your Output', async () => {
+      submissionService.createSubmission.mockResolvedValueOnce({
+        id: 303,
+        problemId: 1,
+        status: 'WRONG_ANSWER',
+        passedTests: 0,
+        totalTests: 1,
+        testResults: [
+          {
+            testCaseNumber: 1,
+            testCaseId: 101,
+            status: 'WRONG_ANSWER',
+            input: 'pwwkew',
+            actualOutput: '0',
+            expectedOutput: '3',
+            hidden: false,
+          },
+        ],
+      })
+
+      render(
+        <MemoryRouter initialEntries={['/problems/1']}>
+          <AuthProvider>
+            <Routes>
+              <Route path="/problems/:id" element={<ProblemWorkspacePage />} />
+            </Routes>
+          </AuthProvider>
+        </MemoryRouter>
+      )
+
+      await screen.findByRole('heading', { name: 'Two Sum' })
+      fireEvent.click(screen.getByTestId('submit-solution-button'))
+      await screen.findByRole('heading', { name: /wrong answer/i })
+
+      fireEvent.click(screen.getByTestId('tab-testcase'))
+      fireEvent.click(screen.getByTestId('case-button-1'))
+
+      expect(screen.getByText(/your output:/i)).toBeInTheDocument()
+      expect(screen.getByTestId('testcase-actual-output')).toHaveTextContent('0')
+    })
+
+    it('4. Public testcase displays Expected Output', async () => {
+      submissionService.createSubmission.mockResolvedValueOnce({
+        id: 304,
+        problemId: 1,
+        status: 'WRONG_ANSWER',
+        passedTests: 0,
+        totalTests: 1,
+        testResults: [
+          {
+            testCaseNumber: 1,
+            testCaseId: 101,
+            status: 'WRONG_ANSWER',
+            input: 'pwwkew',
+            actualOutput: '0',
+            expectedOutput: '3',
+            hidden: false,
+          },
+        ],
+      })
+
+      render(
+        <MemoryRouter initialEntries={['/problems/1']}>
+          <AuthProvider>
+            <Routes>
+              <Route path="/problems/:id" element={<ProblemWorkspacePage />} />
+            </Routes>
+          </AuthProvider>
+        </MemoryRouter>
+      )
+
+      await screen.findByRole('heading', { name: 'Two Sum' })
+      fireEvent.click(screen.getByTestId('submit-solution-button'))
+      await screen.findByRole('heading', { name: /wrong answer/i })
+
+      fireEvent.click(screen.getByTestId('tab-testcase'))
+      fireEvent.click(screen.getByTestId('case-button-1'))
+
+      expect(screen.getByText(/expected:/i)).toBeInTheDocument()
+      expect(screen.getByTestId('testcase-expected-output')).toHaveTextContent('3')
+    })
+
+    it('5. Hidden testcase does NOT display Expected Output', async () => {
+      submissionService.createSubmission.mockResolvedValueOnce({
+        id: 305,
+        problemId: 1,
+        status: 'WRONG_ANSWER',
+        passedTests: 1,
+        totalTests: 2,
+        testResults: [
+          {
+            testCaseNumber: 1,
+            testCaseId: 101,
+            status: 'PASSED',
+            input: '2 7 11 15\n9',
+            actualOutput: '0 1',
+            expectedOutput: '0 1',
+            hidden: false,
+          },
+          {
+            testCaseNumber: 2,
+            testCaseId: 102,
+            status: 'WRONG_ANSWER',
+            input: null,
+            actualOutput: '0',
+            expectedOutput: null,
+            hidden: true,
+          },
+        ],
+      })
+
+      render(
+        <MemoryRouter initialEntries={['/problems/1']}>
+          <AuthProvider>
+            <Routes>
+              <Route path="/problems/:id" element={<ProblemWorkspacePage />} />
+            </Routes>
+          </AuthProvider>
+        </MemoryRouter>
+      )
+
+      await screen.findByRole('heading', { name: 'Two Sum' })
+      fireEvent.click(screen.getByTestId('submit-solution-button'))
+      await screen.findByRole('heading', { name: /wrong answer/i })
+
+      fireEvent.click(screen.getByTestId('tab-testcase'))
+      fireEvent.click(screen.getByTestId('case-button-2'))
+
+      // Expect "Hidden" to be rendered in expected output, and no database expected value leaked
+      expect(screen.getByTestId('testcase-expected-output')).toHaveTextContent('Hidden')
+      expect(screen.queryByText('super_secret_expected_output')).not.toBeInTheDocument()
+    })
+
+    it('6. Case buttons show individual pass/fail state', async () => {
+      submissionService.createSubmission.mockResolvedValueOnce({
+        id: 306,
+        problemId: 1,
+        status: 'WRONG_ANSWER',
+        passedTests: 2,
+        totalTests: 3,
+        testResults: [
+          { testCaseNumber: 1, testCaseId: 101, status: 'PASSED', hidden: false, actualOutput: '3', expectedOutput: '3' },
+          { testCaseNumber: 2, testCaseId: 102, status: 'PASSED', hidden: false, actualOutput: '1', expectedOutput: '1' },
+          { testCaseNumber: 3, testCaseId: 103, status: 'WRONG_ANSWER', hidden: false, actualOutput: '0', expectedOutput: '3' },
+        ],
+      })
+
+      render(
+        <MemoryRouter initialEntries={['/problems/1']}>
+          <AuthProvider>
+            <Routes>
+              <Route path="/problems/:id" element={<ProblemWorkspacePage />} />
+            </Routes>
+          </AuthProvider>
+        </MemoryRouter>
+      )
+
+      await screen.findByRole('heading', { name: 'Two Sum' })
+      fireEvent.click(screen.getByTestId('submit-solution-button'))
+      await screen.findByRole('heading', { name: /wrong answer/i })
+
+      fireEvent.click(screen.getByTestId('tab-testcase'))
+
+      const btn1 = screen.getByTestId('case-button-1')
+      const btn2 = screen.getByTestId('case-button-2')
+      const btn3 = screen.getByTestId('case-button-3')
+
+      expect(btn1).toHaveTextContent(/case 1/i)
+      expect(btn1).toHaveTextContent(/✓/i)
+
+      expect(btn2).toHaveTextContent(/case 2/i)
+      expect(btn2).toHaveTextContent(/✓/i)
+
+      expect(btn3).toHaveTextContent(/case 3/i)
+      expect(btn3).toHaveTextContent(/✗/i)
+    })
+
+    it('7. Overall Submission Result becomes WRONG_ANSWER when any testcase fails', async () => {
+      submissionService.createSubmission.mockResolvedValueOnce({
+        id: 307,
+        problemId: 1,
+        status: 'WRONG_ANSWER',
+        passedTests: 2,
+        totalTests: 3,
+        testResults: [
+          { testCaseNumber: 1, status: 'PASSED', hidden: false, actualOutput: '3', expectedOutput: '3' },
+          { testCaseNumber: 2, status: 'PASSED', hidden: false, actualOutput: '1', expectedOutput: '1' },
+          { testCaseNumber: 3, status: 'WRONG_ANSWER', hidden: false, actualOutput: '0', expectedOutput: '3' },
+        ],
+      })
+
+      render(
+        <MemoryRouter initialEntries={['/problems/1']}>
+          <AuthProvider>
+            <Routes>
+              <Route path="/problems/:id" element={<ProblemWorkspacePage />} />
+            </Routes>
+          </AuthProvider>
+        </MemoryRouter>
+      )
+
+      await screen.findByRole('heading', { name: 'Two Sum' })
+      fireEvent.click(screen.getByTestId('submit-solution-button'))
+
+      // Submission tab shows Wrong Answer heading
+      expect(await screen.findByRole('heading', { name: /wrong answer/i })).toBeInTheDocument()
+
+      // In Testcase tab, overall result is also displayed as Wrong Answer
+      fireEvent.click(screen.getByTestId('tab-testcase'))
+      expect(screen.getByTestId('overall-submission-result')).toHaveTextContent(/wrong answer/i)
+    })
+
+    it('8. Run Code ACCEPTED must not automatically mean the solution is correct', async () => {
+      codeService.runCode.mockResolvedValueOnce({
+        status: 'ACCEPTED',
+        output: '0',
+        compilerOutput: null,
+        errorMessage: null,
+        executionTimeMs: 50,
+        memoryUsedKb: 8808,
+      })
+
+      render(
+        <MemoryRouter initialEntries={['/problems/1']}>
+          <AuthProvider>
+            <Routes>
+              <Route path="/problems/:id" element={<ProblemWorkspacePage />} />
+            </Routes>
+          </AuthProvider>
+        </MemoryRouter>
+      )
+
+      await screen.findByRole('heading', { name: 'Two Sum' })
+
+      // User runs code
+      fireEvent.click(screen.getByTestId('run-code-button'))
+
+      const runBanner = await screen.findByTestId('run-status-banner')
+      expect(runBanner).toHaveTextContent(/accepted/i)
+
+      // Submission was not triggered and problem is not solved
+      expect(submissionService.createSubmission).not.toHaveBeenCalled()
+      expect(screen.queryByText(/✓ solved/i)).not.toBeInTheDocument()
+      expect(screen.queryByTestId('overall-submission-result')).not.toBeInTheDocument()
+
+      // User submits the logically incorrect solution
+      submissionService.createSubmission.mockResolvedValueOnce({
+        id: 308,
+        problemId: 1,
+        status: 'WRONG_ANSWER',
+        passedTests: 0,
+        totalTests: 1,
+        testResults: [
+          {
+            testCaseNumber: 1,
+            testCaseId: 101,
+            status: 'WRONG_ANSWER',
+            input: 'pwwkew',
+            actualOutput: '0',
+            expectedOutput: '3',
+            hidden: false,
+            executionTimeMs: 50,
+            memoryUsedKb: 8808,
+          },
+        ],
+      })
+
+      fireEvent.click(screen.getByTestId('submit-solution-button'))
+      await screen.findByRole('heading', { name: /wrong answer/i })
+
+      // Switch to Testcase tab
+      fireEvent.click(screen.getByTestId('tab-testcase'))
+      fireEvent.click(screen.getByTestId('case-button-1'))
+
+      // Must display Wrong Answer, NOT the prior Run Code Accepted banner
+      const evalBanner = screen.getByTestId('testcase-status-banner')
+      expect(evalBanner).toHaveTextContent(/wrong answer/i)
+      expect(evalBanner).not.toHaveTextContent(/✓ accepted/i)
+      expect(screen.getByTestId('testcase-actual-output')).toHaveTextContent('0')
+      expect(screen.getByTestId('testcase-expected-output')).toHaveTextContent('3')
+    })
+
+    it('9. Submission Result and Testcase section must use the same authoritative evaluation data', async () => {
+      submissionService.createSubmission.mockResolvedValueOnce({
+        id: 309,
+        problemId: 1,
+        status: 'WRONG_ANSWER',
+        passedTests: 1,
+        totalTests: 2,
+        testResults: [
+          {
+            testCaseNumber: 1,
+            testCaseId: 101,
+            status: 'PASSED',
+            input: 'abcabcbb',
+            actualOutput: '3',
+            expectedOutput: '3',
+            hidden: false,
+          },
+          {
+            testCaseNumber: 2,
+            testCaseId: 102,
+            status: 'WRONG_ANSWER',
+            input: 'pwwkew',
+            actualOutput: '0',
+            expectedOutput: '3',
+            hidden: false,
+          },
+        ],
+      })
+
+      render(
+        <MemoryRouter initialEntries={['/problems/1']}>
+          <AuthProvider>
+            <Routes>
+              <Route path="/problems/:id" element={<ProblemWorkspacePage />} />
+            </Routes>
+          </AuthProvider>
+        </MemoryRouter>
+      )
+
+      await screen.findByRole('heading', { name: 'Two Sum' })
+      fireEvent.click(screen.getByTestId('submit-solution-button'))
+      await screen.findByRole('heading', { name: /wrong answer/i })
+
+      // Verify in Submission tab: Case 2 is Wrong Answer
+      fireEvent.click(screen.getByTestId('test-case-pill-2'))
+      expect(screen.getByTestId('selected-case-actual-output')).toHaveTextContent('0')
+      expect(screen.getByTestId('selected-case-expected-output')).toHaveTextContent('3')
+
+      // Switch to Testcase tab: Case 2 is also Wrong Answer with identical authoritative values
+      fireEvent.click(screen.getByTestId('tab-testcase'))
+      fireEvent.click(screen.getByTestId('case-button-2'))
+
+      expect(screen.getByTestId('testcase-status-banner')).toHaveTextContent(/wrong answer/i)
+      expect(screen.getByTestId('testcase-actual-output')).toHaveTextContent('0')
+      expect(screen.getByTestId('testcase-expected-output')).toHaveTextContent('3')
+    })
+
+    it('10. Regression Test: Testcase section displays Wrong Answer, actual 0, expected 3, and does NOT contain Accepted when solution is wrong', async () => {
+      submissionService.createSubmission.mockResolvedValueOnce({
+        id: 310,
+        problemId: 1,
+        status: 'WRONG_ANSWER',
+        passedTests: 0,
+        totalTests: 1,
+        testCases: [
+          {
+            testCaseNumber: 3,
+            testCaseId: 103,
+            status: 'WRONG_ANSWER',
+            input: 'pwwkew',
+            actualOutput: '0',
+            expectedOutput: '3',
+            hidden: false,
+            executionTimeMs: 42,
+            memoryUsedKb: 8900,
+          },
+        ],
+      })
+
+      render(
+        <MemoryRouter initialEntries={['/problems/1']}>
+          <AuthProvider>
+            <Routes>
+              <Route path="/problems/:id" element={<ProblemWorkspacePage />} />
+            </Routes>
+          </AuthProvider>
+        </MemoryRouter>
+      )
+
+      await screen.findByRole('heading', { name: 'Two Sum' })
+      fireEvent.click(screen.getByTestId('submit-solution-button'))
+      await screen.findByRole('heading', { name: /wrong answer/i })
+
+      // Switch to Testcase tab
+      fireEvent.click(screen.getByTestId('tab-testcase'))
+      fireEvent.click(screen.getByTestId('case-button-3'))
+
+      // Assert UI contains: Wrong Answer, 0, 3
+      const banner = screen.getByTestId('testcase-status-banner')
+      expect(banner).toHaveTextContent(/wrong answer/i)
+      expect(banner).not.toHaveTextContent(/accepted/i)
+
+      expect(screen.getByTestId('testcase-actual-output')).toHaveTextContent('0')
+      expect(screen.getByTestId('testcase-expected-output')).toHaveTextContent('3')
+
+      // Case button must show ✗ indicator and NOT Accepted
+      const caseBtn = screen.getByTestId('case-button-3')
+      expect(caseBtn).toHaveTextContent('✗')
+      expect(caseBtn).not.toHaveTextContent('✓')
+    })
+
+    describe('Required Judging & UI Indicator Suite', () => {
+      it('1. ACCEPTED shows ✓ and 3. Case button shows ✓ for correct case', async () => {
+        submissionService.createSubmission.mockResolvedValueOnce({
+          id: 401,
+          problemId: 1,
+          status: 'ACCEPTED',
+          passedTests: 1,
+          totalTests: 1,
+          testCases: [
+            {
+              testCaseNumber: 1,
+              testCaseId: 101,
+              status: 'ACCEPTED',
+              input: '5 5',
+              actualOutput: '0',
+              expectedOutput: '0',
+              hidden: false,
+            },
+          ],
+        })
+
+        render(
+          <MemoryRouter initialEntries={['/problems/1']}>
+            <AuthProvider>
+              <Routes>
+                <Route path="/problems/:id" element={<ProblemWorkspacePage />} />
+              </Routes>
+            </AuthProvider>
+          </MemoryRouter>
+        )
+
+        await screen.findByRole('heading', { name: 'Two Sum' })
+        fireEvent.click(screen.getByTestId('submit-solution-button'))
+        await screen.findByRole('heading', { name: /accepted/i })
+
+        fireEvent.click(screen.getByTestId('tab-testcase'))
+        const caseBtn = screen.getByTestId('case-button-1')
+        expect(caseBtn).toHaveTextContent('✓')
+        expect(caseBtn).toHaveTextContent('Case 1')
+
+        const banner = screen.getByTestId('testcase-status-banner')
+        expect(banner).toHaveTextContent('✓')
+        expect(banner).toHaveTextContent(/accepted/i)
+      })
+
+      it('2. WRONG_ANSWER shows ✗ and 4. Case button shows ✗ for wrong case', async () => {
+        submissionService.createSubmission.mockResolvedValueOnce({
+          id: 402,
+          problemId: 1,
+          status: 'WRONG_ANSWER',
+          passedTests: 0,
+          totalTests: 1,
+          testCases: [
+            {
+              testCaseNumber: 1,
+              testCaseId: 101,
+              status: 'WRONG_ANSWER',
+              input: '5 5',
+              actualOutput: '-1',
+              expectedOutput: '0',
+              hidden: false,
+            },
+          ],
+        })
+
+        render(
+          <MemoryRouter initialEntries={['/problems/1']}>
+            <AuthProvider>
+              <Routes>
+                <Route path="/problems/:id" element={<ProblemWorkspacePage />} />
+              </Routes>
+            </AuthProvider>
+          </MemoryRouter>
+        )
+
+        await screen.findByRole('heading', { name: 'Two Sum' })
+        fireEvent.click(screen.getByTestId('submit-solution-button'))
+        await screen.findByRole('heading', { name: /wrong answer/i })
+
+        fireEvent.click(screen.getByTestId('tab-testcase'))
+        const caseBtn = screen.getByTestId('case-button-1')
+        expect(caseBtn).toHaveTextContent('✗')
+        expect(caseBtn).toHaveTextContent('Case 1')
+
+        const banner = screen.getByTestId('testcase-status-banner')
+        expect(banner).toHaveTextContent('✗')
+        expect(banner).toHaveTextContent(/wrong answer/i)
+      })
+
+      it('5. Wrong case shows: Your Output and Expected Output', async () => {
+        submissionService.createSubmission.mockResolvedValueOnce({
+          id: 403,
+          problemId: 1,
+          status: 'WRONG_ANSWER',
+          passedTests: 0,
+          totalTests: 1,
+          testCases: [
+            {
+              testCaseNumber: 1,
+              testCaseId: 101,
+              status: 'WRONG_ANSWER',
+              input: '5 5',
+              actualOutput: '-1',
+              expectedOutput: '0',
+              hidden: false,
+            },
+          ],
+        })
+
+        render(
+          <MemoryRouter initialEntries={['/problems/1']}>
+            <AuthProvider>
+              <Routes>
+                <Route path="/problems/:id" element={<ProblemWorkspacePage />} />
+              </Routes>
+            </AuthProvider>
+          </MemoryRouter>
+        )
+
+        await screen.findByRole('heading', { name: 'Two Sum' })
+        fireEvent.click(screen.getByTestId('submit-solution-button'))
+        await screen.findByRole('heading', { name: /wrong answer/i })
+
+        fireEvent.click(screen.getByTestId('tab-testcase'))
+        expect(screen.getByText(/your output:/i)).toBeInTheDocument()
+        expect(screen.getByText(/expected output:/i)).toBeInTheDocument()
+        expect(screen.getByTestId('testcase-actual-output')).toHaveTextContent('-1')
+        expect(screen.getByTestId('testcase-expected-output')).toHaveTextContent('0')
+      })
+
+      it('6. Hidden expected output is never exposed', async () => {
+        submissionService.createSubmission.mockResolvedValueOnce({
+          id: 404,
+          problemId: 1,
+          status: 'WRONG_ANSWER',
+          passedTests: 0,
+          totalTests: 1,
+          testCases: [
+            {
+              testCaseNumber: 1,
+              testCaseId: 101,
+              status: 'WRONG_ANSWER',
+              input: '...',
+              actualOutput: '-1',
+              expectedOutput: null,
+              hidden: true,
+            },
+          ],
+        })
+
+        render(
+          <MemoryRouter initialEntries={['/problems/1']}>
+            <AuthProvider>
+              <Routes>
+                <Route path="/problems/:id" element={<ProblemWorkspacePage />} />
+              </Routes>
+            </AuthProvider>
+          </MemoryRouter>
+        )
+
+        await screen.findByRole('heading', { name: 'Two Sum' })
+        fireEvent.click(screen.getByTestId('submit-solution-button'))
+        await screen.findByRole('heading', { name: /wrong answer/i })
+
+        fireEvent.click(screen.getByTestId('tab-testcase'))
+        expect(screen.getByTestId('testcase-expected-output')).toHaveTextContent('Hidden')
+        expect(screen.queryByText('super-secret-expected')).not.toBeInTheDocument()
+      })
+
+      it('7. Custom Run with no expected output shows: ✓ Run Succeeded, NOT: ✓ Accepted', async () => {
+        codeService.runCode.mockResolvedValueOnce({
+          status: 'EXECUTED',
+          verdict: 'EXECUTED',
+          executionStatus: 'SUCCEEDED',
+          actualOutput: 'custom-output-data',
+          expectedOutput: null,
+          executionTimeMs: 120,
+          memoryUsedKb: 25000,
+        })
+
+        render(
+          <MemoryRouter initialEntries={['/problems/1']}>
+            <AuthProvider>
+              <Routes>
+                <Route path="/problems/:id" element={<ProblemWorkspacePage />} />
+              </Routes>
+            </AuthProvider>
+          </MemoryRouter>
+        )
+
+        await screen.findByRole('heading', { name: 'Two Sum' })
+        fireEvent.click(screen.getByTestId('tab-testcase'))
+        fireEvent.click(screen.getByTestId('case-button-custom'))
+
+        fireEvent.click(screen.getByTestId('run-code-button'))
+
+        const runBanner = await screen.findByTestId('run-status-banner')
+        expect(runBanner).toHaveTextContent(/✓ run succeeded/i)
+        expect(runBanner).not.toHaveTextContent(/accepted/i)
+        expect(screen.getByTestId('run-stdout')).toHaveTextContent('custom-output-data')
+      })
+
+      it('8. Wrong output -1 vs expected 0 must display: ✗ Wrong Answer', async () => {
+        codeService.runCode.mockResolvedValueOnce({
+          status: 'WRONG_ANSWER',
+          verdict: 'WRONG_ANSWER',
+          executionStatus: 'SUCCEEDED',
+          actualOutput: '-1',
+          expectedOutput: '0',
+          executionTimeMs: 260,
+          memoryUsedKb: 35316,
+        })
+
+        render(
+          <MemoryRouter initialEntries={['/problems/1']}>
+            <AuthProvider>
+              <Routes>
+                <Route path="/problems/:id" element={<ProblemWorkspacePage />} />
+              </Routes>
+            </AuthProvider>
+          </MemoryRouter>
+        )
+
+        await screen.findByRole('heading', { name: 'Two Sum' })
+        fireEvent.click(screen.getByTestId('tab-testcase'))
+        fireEvent.click(screen.getByTestId('case-button-1'))
+
+        fireEvent.click(screen.getByTestId('run-code-button'))
+
+        const banner = await screen.findByTestId('testcase-status-banner')
+        expect(banner).toHaveTextContent(/✗ wrong answer/i)
+        expect(banner).not.toHaveTextContent(/accepted/i)
+        expect(banner).not.toHaveTextContent(/run succeeded/i)
+        expect(screen.getByTestId('testcase-actual-output')).toHaveTextContent('-1')
+        expect(screen.getByTestId('testcase-expected-output')).toHaveTextContent('0')
       })
     })
   })

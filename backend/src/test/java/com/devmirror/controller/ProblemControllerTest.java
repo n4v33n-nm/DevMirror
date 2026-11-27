@@ -96,12 +96,12 @@ class ProblemControllerTest {
     }
 
     @Test
-    @DisplayName("GET /api/problems: Authenticated user can retrieve all 5 problems")
+    @DisplayName("GET /api/problems: Authenticated user can retrieve all 100 problems")
     void getAllProblems_asAuthenticatedUser_returnsProblemList() throws Exception {
         mockMvc.perform(get("/api/problems")
                         .header("Authorization", "Bearer " + validJwtToken))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$", hasSize(5)))
+                .andExpect(jsonPath("$", hasSize(100)))
                 .andExpect(jsonPath("$[0].id").exists())
                 .andExpect(jsonPath("$[0].title").exists())
                 .andExpect(jsonPath("$[0].description").exists())
@@ -167,11 +167,8 @@ class ProblemControllerTest {
                         .param("difficulty", "EASY")
                         .header("Authorization", "Bearer " + validJwtToken))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$", hasSize(4)))
-                .andExpect(jsonPath("$[0].difficulty").value("EASY"))
-                .andExpect(jsonPath("$[1].difficulty").value("EASY"))
-                .andExpect(jsonPath("$[2].difficulty").value("EASY"))
-                .andExpect(jsonPath("$[3].difficulty").value("EASY"));
+                .andExpect(jsonPath("$", hasSize(36)))
+                .andExpect(jsonPath("$[0].difficulty").value("EASY"));
     }
 
     @Test
@@ -181,10 +178,19 @@ class ProblemControllerTest {
                         .param("difficulty", "MEDIUM")
                         .header("Authorization", "Bearer " + validJwtToken))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$", hasSize(1)))
-                .andExpect(jsonPath("$[0].title").value("Longest Substring Without Repeating Characters"))
-                .andExpect(jsonPath("$[0].difficulty").value("MEDIUM"))
-                .andExpect(jsonPath("$[0].category").value("STRING"));
+                .andExpect(jsonPath("$", hasSize(59)))
+                .andExpect(jsonPath("$[0].difficulty").value("MEDIUM"));
+    }
+
+    @Test
+    @DisplayName("GET /api/problems?difficulty=HARD: Returns only HARD problems")
+    void getProblems_withDifficultyFilterHard_returnsHardProblemsOnly() throws Exception {
+        mockMvc.perform(get("/api/problems")
+                        .param("difficulty", "HARD")
+                        .header("Authorization", "Bearer " + validJwtToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(5)))
+                .andExpect(jsonPath("$[0].difficulty").value("HARD"));
     }
 
     @Test
@@ -194,30 +200,29 @@ class ProblemControllerTest {
                         .param("category", "STACK")
                         .header("Authorization", "Bearer " + validJwtToken))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$", hasSize(1)))
-                .andExpect(jsonPath("$[0].title").value("Valid Parentheses"))
+                .andExpect(jsonPath("$", hasSize(8)))
                 .andExpect(jsonPath("$[0].category").value("STACK"));
     }
 
     @Test
-    @DisplayName("GET /api/problems?difficulty=EASY&category=SEARCHING: Combined filtering returns Binary Search")
+    @DisplayName("GET /api/problems?difficulty=EASY&category=SEARCHING: Combined filtering returns matching problems")
     void getProblems_withBothDifficultyAndCategory_returnsMatchingProblem() throws Exception {
         mockMvc.perform(get("/api/problems")
                         .param("difficulty", "EASY")
                         .param("category", "SEARCHING")
                         .header("Authorization", "Bearer " + validJwtToken))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$", hasSize(1)))
-                .andExpect(jsonPath("$[0].title").value("Binary Search"))
+                .andExpect(jsonPath("$", hasSize(3)))
                 .andExpect(jsonPath("$[0].difficulty").value("EASY"))
                 .andExpect(jsonPath("$[0].category").value("SEARCHING"));
     }
 
     @Test
-    @DisplayName("GET /api/problems?difficulty=HARD: Non-matching filter returns empty list")
+    @DisplayName("GET /api/problems?difficulty=HARD&category=ARRAY: Non-matching filter returns empty list")
     void getProblems_withNoMatchingFilter_returnsEmptyList() throws Exception {
         mockMvc.perform(get("/api/problems")
                         .param("difficulty", "HARD")
+                        .param("category", "ARRAY")
                         .header("Authorization", "Bearer " + validJwtToken))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$", hasSize(0)));
@@ -307,6 +312,21 @@ class ProblemControllerTest {
                         .header("Authorization", "Bearer " + validJwtToken))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.solved").value(true));
+    }
+
+    @Test
+    @DisplayName("ProblemDataSeeder: Idempotent seeding preserves exactly 100 problems without duplication")
+    void problemDataSeeder_isIdempotent() {
+        long initialProblemCount = problemRepository.count();
+        assertThat(initialProblemCount).isEqualTo(100);
+
+        // Run seeder multiple times
+        problemDataSeeder.seedInitialProblems();
+        problemDataSeeder.seedTestCases();
+        problemDataSeeder.run();
+
+        assertThat(problemRepository.count()).isEqualTo(100);
+        assertThat(developerProfileRepository.count()).isEqualTo(0);
     }
 }
 

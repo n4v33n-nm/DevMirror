@@ -9,9 +9,12 @@ import com.devmirror.entity.TestCaseResultStatus;
  */
 public class SubmissionTestCaseResultResponse {
 
+    private Integer testCaseNumber;
     private Long testCaseId;
     private TestCaseResultStatus status;
+    private String input;
     private String actualOutput;
+    private String expectedOutput;
     private Long executionTimeMs;
     private Long memoryUsedKb;
     private String errorMessage;
@@ -29,9 +32,27 @@ public class SubmissionTestCaseResultResponse {
             String errorMessage,
             boolean hidden
     ) {
+        this(null, testCaseId, status, null, actualOutput, null, executionTimeMs, memoryUsedKb, errorMessage, hidden);
+    }
+
+    public SubmissionTestCaseResultResponse(
+            Integer testCaseNumber,
+            Long testCaseId,
+            TestCaseResultStatus status,
+            String input,
+            String actualOutput,
+            String expectedOutput,
+            Long executionTimeMs,
+            Long memoryUsedKb,
+            String errorMessage,
+            boolean hidden
+    ) {
+        this.testCaseNumber = testCaseNumber;
         this.testCaseId = testCaseId;
         this.status = status;
+        this.input = input;
         this.actualOutput = actualOutput;
+        this.expectedOutput = expectedOutput;
         this.executionTimeMs = executionTimeMs;
         this.memoryUsedKb = memoryUsedKb;
         this.errorMessage = errorMessage;
@@ -39,22 +60,39 @@ public class SubmissionTestCaseResultResponse {
     }
 
     public static SubmissionTestCaseResultResponse fromEntity(SubmissionTestCaseResult result) {
+        return fromEntity(result, null);
+    }
+
+    public static SubmissionTestCaseResultResponse fromEntity(SubmissionTestCaseResult result, Integer testCaseNumber) {
         if (result == null) {
             return null;
         }
 
         boolean isHidden = result.getTestCase() != null && result.getTestCase().isHidden();
         Long testCaseId = result.getTestCase() != null ? result.getTestCase().getId() : null;
+        String input = isHidden ? "..." : (result.getTestCase() != null ? result.getTestCase().getInput() : null);
+        String expectedOutput = isHidden ? null : (result.getTestCase() != null ? result.getTestCase().getExpectedOutput() : null);
 
         return new SubmissionTestCaseResultResponse(
+                testCaseNumber,
                 testCaseId,
                 result.getStatus(),
-                isHidden ? null : result.getActualOutput(), // Do not expose actual output for hidden tests
+                input,
+                result.getActualOutput(),
+                expectedOutput,
                 result.getExecutionTimeMs(),
                 result.getMemoryUsedKb(),
                 result.getErrorMessage(),
                 isHidden
         );
+    }
+
+    public Integer getTestCaseNumber() {
+        return testCaseNumber;
+    }
+
+    public void setTestCaseNumber(Integer testCaseNumber) {
+        this.testCaseNumber = testCaseNumber;
     }
 
     public Long getTestCaseId() {
@@ -63,6 +101,22 @@ public class SubmissionTestCaseResultResponse {
 
     public void setTestCaseId(Long testCaseId) {
         this.testCaseId = testCaseId;
+    }
+
+    public String getInput() {
+        return input;
+    }
+
+    public void setInput(String input) {
+        this.input = input;
+    }
+
+    public String getExpectedOutput() {
+        return expectedOutput;
+    }
+
+    public void setExpectedOutput(String expectedOutput) {
+        this.expectedOutput = expectedOutput;
     }
 
     public TestCaseResultStatus getStatus() {

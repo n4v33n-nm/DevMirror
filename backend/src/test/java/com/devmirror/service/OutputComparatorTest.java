@@ -44,6 +44,8 @@ class OutputComparatorTest {
     void compare_differentOutput_returnsFalse() {
         assertThat(comparator.compare("0 1", "1 0")).isFalse();
         assertThat(comparator.compare("true", "false")).isFalse();
+        assertThat(comparator.compare("True", "False")).isFalse();
+        assertThat(comparator.compare("5", "-1")).isFalse();
         assertThat(comparator.compare("42", "43")).isFalse();
         assertThat(comparator.compare("0 1", "0 1 2")).isFalse();
     }

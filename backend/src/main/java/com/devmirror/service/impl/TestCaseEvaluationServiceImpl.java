@@ -8,11 +8,14 @@ import com.devmirror.entity.SubmissionStatus;
 import com.devmirror.entity.SubmissionTestCaseResult;
 import com.devmirror.entity.TestCase;
 import com.devmirror.entity.TestCaseResultStatus;
+import com.devmirror.entity.SupportedLanguage;
+import com.devmirror.execution.CodeExecutionStrategy;
 import com.devmirror.execution.CompiledExecutionSession;
 import com.devmirror.execution.ExecutionResult;
 import com.devmirror.execution.ExecutionStatus;
 import com.devmirror.execution.JavaExecutionSandbox;
 import com.devmirror.execution.SolutionHarness;
+import com.devmirror.execution.strategy.CodeExecutionStrategyResolver;
 import com.devmirror.repository.SubmissionRepository;
 import com.devmirror.repository.SubmissionTestCaseResultRepository;
 import com.devmirror.repository.TestCaseRepository;
@@ -20,6 +23,7 @@ import com.devmirror.service.OutputComparator;
 import com.devmirror.service.TestCaseEvaluationService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -29,7 +33,8 @@ import java.util.List;
 /**
  * Service implementation for compiling and evaluating code submissions against test cases.
  * Enforces compilation once, isolated Docker execution per test case, deterministic output comparison,
- * early termination on failure, and safe persistence of execution metrics and test case results.
+ * early termination on failure, and safe persistence of execution metrics and test case results across
+ * supported programming languages.
  */
 @Service
 public class TestCaseEvaluationServiceImpl implements TestCaseEvaluationService {
@@ -42,7 +47,30 @@ public class TestCaseEvaluationServiceImpl implements TestCaseEvaluationService 
     private final JavaExecutionSandbox javaExecutionSandbox;
     private final OutputComparator outputComparator;
     private final SolutionHarness solutionHarness;
+    private final CodeExecutionStrategyResolver strategyResolver;
 
+    @Autowired
+    public TestCaseEvaluationServiceImpl(
+            TestCaseRepository testCaseRepository,
+            SubmissionTestCaseResultRepository submissionTestCaseResultRepository,
+            SubmissionRepository submissionRepository,
+            JavaExecutionSandbox javaExecutionSandbox,
+            OutputComparator outputComparator,
+            SolutionHarness solutionHarness,
+            CodeExecutionStrategyResolver strategyResolver
+    ) {
+        this.testCaseRepository = testCaseRepository;
+        this.submissionTestCaseResultRepository = submissionTestCaseResultRepository;
+        this.submissionRepository = submissionRepository;
+        this.javaExecutionSandbox = javaExecutionSandbox;
+        this.outputComparator = outputComparator;
+        this.solutionHarness = solutionHarness;
+        this.strategyResolver = strategyResolver;
+    }
+
+    /**
+     * Backward-compatible constructor for testing without strategy resolver.
+     */
     public TestCaseEvaluationServiceImpl(
             TestCaseRepository testCaseRepository,
             SubmissionTestCaseResultRepository submissionTestCaseResultRepository,
@@ -51,12 +79,7 @@ public class TestCaseEvaluationServiceImpl implements TestCaseEvaluationService 
             OutputComparator outputComparator,
             SolutionHarness solutionHarness
     ) {
-        this.testCaseRepository = testCaseRepository;
-        this.submissionTestCaseResultRepository = submissionTestCaseResultRepository;
-        this.submissionRepository = submissionRepository;
-        this.javaExecutionSandbox = javaExecutionSandbox;
-        this.outputComparator = outputComparator;
-        this.solutionHarness = solutionHarness;
+        this(testCaseRepository, submissionTestCaseResultRepository, submissionRepository, javaExecutionSandbox, outputComparator, solutionHarness, null);
     }
 
     @Override
@@ -70,7 +93,8 @@ public class TestCaseEvaluationServiceImpl implements TestCaseEvaluationService 
         Problem problem = submission.getProblem();
         Long problemId = problem != null ? problem.getId() : null;
 
-        log.info("Starting test case evaluation for submission ID: {}, problem ID: {}", submissionId, problemId);
+        log.info("Starting test case evaluation for submission ID: {}, problem ID: {}, language: '{}'",
+                submissionId, problemId, submission.getLanguage());
 
         List<TestCase> testCases = problemId != null
                 ? testCaseRepository.findByProblemIdOrderByIdAsc(problemId)
@@ -83,9 +107,9 @@ public class TestCaseEvaluationServiceImpl implements TestCaseEvaluationService 
             return evaluateWithoutTestCases(submission);
         }
 
-        String preparedCode = solutionHarness.prepareSourceCode(problem, submission.getSourceCode());
+        String preparedCode = solutionHarness.prepareSourceCode(problem, submission.getLanguage(), submission.getSourceCode());
 
-        try (CompiledExecutionSession session = javaExecutionSandbox.createSession(submissionId, preparedCode)) {
+        try (CompiledExecutionSession session = createExecutionSession(submissionId, submission.getLanguage(), preparedCode)) {
             // 1. Compile once inside Docker sandbox
             ExecutionResult compileResult = session.compile();
 
@@ -112,12 +136,13 @@ public class TestCaseEvaluationServiceImpl implements TestCaseEvaluationService 
             int passedTests = 0;
             long totalExecutionTimeMs = 0L;
             long maxMemoryUsedKb = 0L;
-            SubmissionStatus overallStatus = SubmissionStatus.ACCEPTED;
+            SubmissionStatus executionErrorStatus = null;
 
             List<SubmissionTestCaseResult> resultsToSave = new ArrayList<>();
             List<SubmissionTestCaseResultResponse> responseResults = new ArrayList<>();
 
-            for (TestCase testCase : testCases) {
+            for (int i = 0; i < testCases.size(); i++) {
+                TestCase testCase = testCases.get(i);
                 ExecutionResult execResult = session.executeTestCase(testCase.getInput());
 
                 long timeMs = execResult.getExecutionTimeMs() != null ? execResult.getExecutionTimeMs() : 0L;
@@ -131,32 +156,39 @@ public class TestCaseEvaluationServiceImpl implements TestCaseEvaluationService 
                     if (matched) {
                         testStatus = TestCaseResultStatus.PASSED;
                         passedTests++;
-                        log.debug("Submission ID: {} - TestCase ID: {} (hidden={}) -> PASSED",
-                                submissionId, testCase.getId(), testCase.isHidden());
+                        log.debug("Submission ID: {} - TestCase ID: {} (case #{}) -> PASSED",
+                                submissionId, testCase.getId(), i + 1);
                     } else {
                         testStatus = TestCaseResultStatus.WRONG_ANSWER;
-                        overallStatus = SubmissionStatus.WRONG_ANSWER;
-                        log.debug("Submission ID: {} - TestCase ID: {} (hidden={}) -> WRONG_ANSWER",
-                                submissionId, testCase.getId(), testCase.isHidden());
+                        log.debug("Submission ID: {} - TestCase ID: {} (case #{}) -> WRONG_ANSWER",
+                                submissionId, testCase.getId(), i + 1);
                     }
                 } else if (execResult.getStatus() == ExecutionStatus.TIME_LIMIT_EXCEEDED) {
                     testStatus = TestCaseResultStatus.TIME_LIMIT_EXCEEDED;
-                    overallStatus = SubmissionStatus.TIME_LIMIT_EXCEEDED;
+                    if (executionErrorStatus == null) {
+                        executionErrorStatus = SubmissionStatus.TIME_LIMIT_EXCEEDED;
+                    }
                     log.info("Submission ID: {} - TestCase ID: {} -> TIME_LIMIT_EXCEEDED", submissionId, testCase.getId());
                 } else if (execResult.getStatus() == ExecutionStatus.RUNTIME_ERROR) {
                     testStatus = TestCaseResultStatus.RUNTIME_ERROR;
-                    overallStatus = SubmissionStatus.RUNTIME_ERROR;
+                    if (executionErrorStatus == null) {
+                        executionErrorStatus = SubmissionStatus.RUNTIME_ERROR;
+                    }
                     log.info("Submission ID: {} - TestCase ID: {} -> RUNTIME_ERROR", submissionId, testCase.getId());
                 } else if (execResult.getStatus() == ExecutionStatus.COMPILE_ERROR) {
                     testStatus = TestCaseResultStatus.COMPILE_ERROR;
-                    overallStatus = SubmissionStatus.COMPILE_ERROR;
+                    if (executionErrorStatus == null) {
+                        executionErrorStatus = SubmissionStatus.COMPILE_ERROR;
+                    }
                 } else {
                     testStatus = TestCaseResultStatus.ERROR;
-                    overallStatus = SubmissionStatus.ERROR;
+                    if (executionErrorStatus == null) {
+                        executionErrorStatus = SubmissionStatus.ERROR;
+                    }
                     log.error("Submission ID: {} - TestCase ID: {} -> ERROR: {}", submissionId, testCase.getId(), execResult.getErrorMessage());
                 }
 
-                // Record result without ever storing hidden expected output
+                // Record result with 1-based test case number
                 SubmissionTestCaseResult resultEntity = new SubmissionTestCaseResult(
                         submission,
                         testCase,
@@ -167,11 +199,11 @@ public class TestCaseEvaluationServiceImpl implements TestCaseEvaluationService 
                         execResult.getErrorMessage()
                 );
                 resultsToSave.add(resultEntity);
-                responseResults.add(SubmissionTestCaseResultResponse.fromEntity(resultEntity));
+                responseResults.add(SubmissionTestCaseResultResponse.fromEntity(resultEntity, i + 1));
 
-                // Early termination on first test failure (Wrong Answer, Runtime Error, Timeout, etc.)
-                if (testStatus != TestCaseResultStatus.PASSED) {
-                    log.info("Early terminating test evaluation for submission ID: {} after failure on test case ID: {}",
+                // Stop evaluation only on fatal execution errors (Runtime Error, Timeout, Compile Error, Error)
+                if (executionErrorStatus != null) {
+                    log.info("Terminating test evaluation for submission ID: {} after execution error on test case ID: {}",
                             submissionId, testCase.getId());
                     break;
                 }
@@ -180,7 +212,16 @@ public class TestCaseEvaluationServiceImpl implements TestCaseEvaluationService 
             // Persist test case results in PostgreSQL
             submissionTestCaseResultRepository.saveAll(resultsToSave);
 
-            // Update overall submission record
+            // Compute overall submission status
+            SubmissionStatus overallStatus;
+            if (executionErrorStatus != null) {
+                overallStatus = executionErrorStatus;
+            } else if (passedTests < testCases.size()) {
+                overallStatus = SubmissionStatus.WRONG_ANSWER;
+            } else {
+                overallStatus = SubmissionStatus.ACCEPTED;
+            }
+
             submission.setStatus(overallStatus);
             submission.setExecutionTimeMs(totalExecutionTimeMs);
             submission.setMemoryUsedKb(maxMemoryUsedKb > 0 ? maxMemoryUsedKb : null);
@@ -193,9 +234,33 @@ public class TestCaseEvaluationServiceImpl implements TestCaseEvaluationService 
         }
     }
 
+    private CompiledExecutionSession createExecutionSession(Long submissionId, String language, String preparedCode) {
+        if (strategyResolver != null) {
+            SupportedLanguage supportedLang = SupportedLanguage.from(language);
+            CodeExecutionStrategy strategy = strategyResolver.resolve(supportedLang);
+            return strategy.createSession(submissionId, preparedCode);
+        }
+        return javaExecutionSandbox.createSession(submissionId, preparedCode);
+    }
+
     private SubmissionResponse evaluateWithoutTestCases(Submission submission) {
-        ExecutionResult result = javaExecutionSandbox.execute(submission.getId(), submission.getSourceCode());
-        submission.setStatus(result.getStatus().toSubmissionStatus());
+        ExecutionResult result;
+        if (strategyResolver != null) {
+            SupportedLanguage supportedLang = SupportedLanguage.from(submission.getLanguage());
+            CodeExecutionStrategy strategy = strategyResolver.resolve(supportedLang);
+            result = strategy.execute(submission.getId(), submission.getSourceCode());
+        } else {
+            result = javaExecutionSandbox.execute(submission.getId(), submission.getSourceCode());
+        }
+
+        SubmissionStatus status;
+        if (result.getStatus() == ExecutionStatus.ACCEPTED) {
+            status = SubmissionStatus.WRONG_ANSWER;
+        } else {
+            status = result.getStatus().toSubmissionStatus();
+        }
+
+        submission.setStatus(status);
         submission.setExecutionTimeMs(result.getExecutionTimeMs());
         submission.setMemoryUsedKb(result.getMemoryUsedKb());
         Submission updated = submissionRepository.save(submission);

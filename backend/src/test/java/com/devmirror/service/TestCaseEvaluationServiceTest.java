@@ -118,19 +118,27 @@ class TestCaseEvaluationServiceTest {
         assertThat(response.getTotalTests()).isEqualTo(2);
         assertThat(response.getExecutionTimeMs()).isEqualTo(220L);
         assertThat(response.getTestResults()).hasSize(2);
+        assertThat(response.getTestResults().get(0).getTestCaseNumber()).isEqualTo(1);
         assertThat(response.getTestResults().get(0).getStatus()).isEqualTo(TestCaseResultStatus.PASSED);
+        assertThat(response.getTestResults().get(0).getExpectedOutput()).isEqualTo("0 1");
+        assertThat(response.getTestResults().get(0).getActualOutput()).isEqualTo("0 1\n");
+        assertThat(response.getTestResults().get(0).isHidden()).isFalse();
+
+        // Hidden test case expected output must not be exposed, but actual output and safe info are returned
+        assertThat(response.getTestResults().get(1).getTestCaseNumber()).isEqualTo(2);
         assertThat(response.getTestResults().get(1).getStatus()).isEqualTo(TestCaseResultStatus.PASSED);
-        // Hidden test case expected output must not be exposed
         assertThat(response.getTestResults().get(1).isHidden()).isTrue();
-        assertThat(response.getTestResults().get(1).getActualOutput()).isNull();
+        assertThat(response.getTestResults().get(1).getExpectedOutput()).isNull();
+        assertThat(response.getTestResults().get(1).getInput()).isEqualTo("...");
+        assertThat(response.getTestResults().get(1).getActualOutput()).isEqualTo("1 2");
 
         verify(submissionTestCaseResultRepository).saveAll(anyList());
         verify(session).close();
     }
 
     @Test
-    @DisplayName("Wrong answer: returns WRONG_ANSWER and early terminates remaining tests")
-    void evaluate_wrongAnswer_returnsWrongAnswerWithEarlyTermination() {
+    @DisplayName("Wrong answer: returns WRONG_ANSWER and evaluates all remaining test cases")
+    void evaluate_wrongAnswer_returnsWrongAnswerEvaluatingAllCases() {
         when(testCaseRepository.findByProblemIdOrderByIdAsc(1L)).thenReturn(List.of(testCase1, testCase2));
         when(javaExecutionSandbox.createSession(eq(100L), anyString())).thenReturn(session);
 
@@ -140,20 +148,108 @@ class TestCaseEvaluationServiceTest {
 
         // Test 1 outputs wrong result "0 2" instead of "0 1"
         ExecutionResult exec1 = new ExecutionResult(ExecutionStatus.ACCEPTED, 80L, 25000L, 0, 1, null, "0 2", null);
+        ExecutionResult exec2 = new ExecutionResult(ExecutionStatus.ACCEPTED, 90L, 26000L, 1, 1, null, "1 2", null);
         when(session.executeTestCase(testCase1.getInput())).thenReturn(exec1);
+        when(session.executeTestCase(testCase2.getInput())).thenReturn(exec2);
         when(submissionRepository.save(any(Submission.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         SubmissionResponse response = evaluationService.evaluate(testSubmission);
 
         assertThat(response).isNotNull();
         assertThat(response.getStatus()).isEqualTo(SubmissionStatus.WRONG_ANSWER);
-        assertThat(response.getPassedTests()).isEqualTo(0);
+        assertThat(response.getPassedTests()).isEqualTo(1);
         assertThat(response.getTotalTests()).isEqualTo(2);
-        assertThat(response.getTestResults()).hasSize(1); // Only 1 test executed before early termination
+        assertThat(response.getTestResults()).hasSize(2);
+        assertThat(response.getTestResults().get(0).getTestCaseNumber()).isEqualTo(1);
         assertThat(response.getTestResults().get(0).getStatus()).isEqualTo(TestCaseResultStatus.WRONG_ANSWER);
+        assertThat(response.getTestResults().get(1).getTestCaseNumber()).isEqualTo(2);
+        assertThat(response.getTestResults().get(1).getStatus()).isEqualTo(TestCaseResultStatus.PASSED);
 
-        // Second test case must NOT have been executed due to early termination
-        verify(session, never()).executeTestCase(testCase2.getInput());
+        verify(session).executeTestCase(testCase2.getInput());
+    }
+
+    @Test
+    @DisplayName("Multiple testcases with mixed results: Case 1 Pass, Case 2 Fail, Case 3 Pass -> Overall WRONG_ANSWER")
+    void evaluate_multipleTestCases_mixedResults_returnsWrongAnswer() {
+        TestCase testCase3 = new TestCase(testProblem, "1 2\n3", "0 1", false);
+        testCase3.setId(103L);
+
+        when(testCaseRepository.findByProblemIdOrderByIdAsc(1L)).thenReturn(List.of(testCase1, testCase2, testCase3));
+        when(javaExecutionSandbox.createSession(eq(100L), anyString())).thenReturn(session);
+
+        ExecutionResult compileSuccess = new ExecutionResult();
+        compileSuccess.setStatus(ExecutionStatus.ACCEPTED);
+        when(session.compile()).thenReturn(compileSuccess);
+
+        ExecutionResult exec1 = new ExecutionResult(ExecutionStatus.ACCEPTED, 50L, 20000L, 1, 1, null, "0 1", null);
+        ExecutionResult exec2 = new ExecutionResult(ExecutionStatus.ACCEPTED, 60L, 21000L, 0, 1, null, "wrong", null);
+        ExecutionResult exec3 = new ExecutionResult(ExecutionStatus.ACCEPTED, 55L, 20500L, 1, 1, null, "0 1", null);
+
+        when(session.executeTestCase(testCase1.getInput())).thenReturn(exec1);
+        when(session.executeTestCase(testCase2.getInput())).thenReturn(exec2);
+        when(session.executeTestCase(testCase3.getInput())).thenReturn(exec3);
+        when(submissionRepository.save(any(Submission.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        SubmissionResponse response = evaluationService.evaluate(testSubmission);
+
+        assertThat(response).isNotNull();
+        assertThat(response.getStatus()).isEqualTo(SubmissionStatus.WRONG_ANSWER);
+        assertThat(response.getPassedTests()).isEqualTo(2);
+        assertThat(response.getTotalTests()).isEqualTo(3);
+        assertThat(response.getTestResults()).hasSize(3);
+        assertThat(response.getTestResults().get(0).getStatus()).isEqualTo(TestCaseResultStatus.PASSED);
+        assertThat(response.getTestResults().get(1).getStatus()).isEqualTo(TestCaseResultStatus.WRONG_ANSWER);
+        assertThat(response.getTestResults().get(2).getStatus()).isEqualTo(TestCaseResultStatus.PASSED);
+    }
+
+    @Test
+    @DisplayName("Correct function return: actual output matches expected -> Accepted")
+    void evaluate_correctFunctionReturn_returnsAccepted() {
+        TestCase vpCase = new TestCase(testProblem, "\"()\"", "True", false);
+        vpCase.setId(201L);
+
+        when(testCaseRepository.findByProblemIdOrderByIdAsc(1L)).thenReturn(List.of(vpCase));
+        when(javaExecutionSandbox.createSession(eq(100L), anyString())).thenReturn(session);
+
+        ExecutionResult compileSuccess = new ExecutionResult();
+        compileSuccess.setStatus(ExecutionStatus.ACCEPTED);
+        when(session.compile()).thenReturn(compileSuccess);
+
+        ExecutionResult exec = new ExecutionResult(ExecutionStatus.ACCEPTED, 40L, 18000L, 1, 1, null, "True\n", null);
+        when(session.executeTestCase(vpCase.getInput())).thenReturn(exec);
+        when(submissionRepository.save(any(Submission.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        SubmissionResponse response = evaluationService.evaluate(testSubmission);
+
+        assertThat(response.getStatus()).isEqualTo(SubmissionStatus.ACCEPTED);
+        assertThat(response.getPassedTests()).isEqualTo(1);
+        assertThat(response.getTestResults().get(0).getStatus()).isEqualTo(TestCaseResultStatus.PASSED);
+    }
+
+    @Test
+    @DisplayName("Wrong function return: actual output does not match expected -> Wrong Answer")
+    void evaluate_wrongFunctionReturn_returnsWrongAnswer() {
+        TestCase vpCase = new TestCase(testProblem, "\"()\"", "True", false);
+        vpCase.setId(201L);
+
+        when(testCaseRepository.findByProblemIdOrderByIdAsc(1L)).thenReturn(List.of(vpCase));
+        when(javaExecutionSandbox.createSession(eq(100L), anyString())).thenReturn(session);
+
+        ExecutionResult compileSuccess = new ExecutionResult();
+        compileSuccess.setStatus(ExecutionStatus.ACCEPTED);
+        when(session.compile()).thenReturn(compileSuccess);
+
+        ExecutionResult exec = new ExecutionResult(ExecutionStatus.ACCEPTED, 40L, 18000L, 0, 1, null, "False\n", null);
+        when(session.executeTestCase(vpCase.getInput())).thenReturn(exec);
+        when(submissionRepository.save(any(Submission.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        SubmissionResponse response = evaluationService.evaluate(testSubmission);
+
+        assertThat(response.getStatus()).isEqualTo(SubmissionStatus.WRONG_ANSWER);
+        assertThat(response.getPassedTests()).isEqualTo(0);
+        assertThat(response.getTestResults().get(0).getStatus()).isEqualTo(TestCaseResultStatus.WRONG_ANSWER);
+        assertThat(response.getTestResults().get(0).getActualOutput()).isEqualTo("False\n");
+        assertThat(response.getTestResults().get(0).getExpectedOutput()).isEqualTo("True");
     }
 
     @Test
@@ -253,5 +349,127 @@ class TestCaseEvaluationServiceTest {
         assertThat(response).isNotNull();
         assertThat(response.getStatus()).isEqualTo(SubmissionStatus.ERROR);
         verify(session, never()).executeTestCase(anyString());
+    }
+
+    @Test
+    @DisplayName("Test 1: Expected 3, Actual 3 -> ACCEPTED")
+    void test1_expected3_actual3_returnsAccepted() {
+        TestCase tc = new TestCase(testProblem, "pwwkew", "3", false);
+        tc.setId(301L);
+
+        when(testCaseRepository.findByProblemIdOrderByIdAsc(1L)).thenReturn(List.of(tc));
+        when(javaExecutionSandbox.createSession(eq(100L), anyString())).thenReturn(session);
+
+        ExecutionResult compileSuccess = new ExecutionResult();
+        compileSuccess.setStatus(ExecutionStatus.ACCEPTED);
+        when(session.compile()).thenReturn(compileSuccess);
+
+        ExecutionResult exec = new ExecutionResult(ExecutionStatus.ACCEPTED, 50L, 8808L, 1, 1, null, "3\n", null);
+        when(session.executeTestCase(tc.getInput())).thenReturn(exec);
+        when(submissionRepository.save(any(Submission.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        SubmissionResponse response = evaluationService.evaluate(testSubmission);
+
+        assertThat(response.getStatus()).isEqualTo(SubmissionStatus.ACCEPTED);
+        assertThat(response.getTestResults().get(0).getStatus()).isEqualTo(TestCaseResultStatus.PASSED);
+        assertThat(response.getTestResults().get(0).getActualOutput()).isEqualTo("3\n");
+        assertThat(response.getTestResults().get(0).getExpectedOutput()).isEqualTo("3");
+    }
+
+    @Test
+    @DisplayName("Test 2: Expected 3, Actual 0 -> WRONG_ANSWER")
+    void test2_expected3_actual0_returnsWrongAnswer() {
+        TestCase tc = new TestCase(testProblem, "pwwkew", "3", false);
+        tc.setId(302L);
+
+        when(testCaseRepository.findByProblemIdOrderByIdAsc(1L)).thenReturn(List.of(tc));
+        when(javaExecutionSandbox.createSession(eq(100L), anyString())).thenReturn(session);
+
+        ExecutionResult compileSuccess = new ExecutionResult();
+        compileSuccess.setStatus(ExecutionStatus.ACCEPTED);
+        when(session.compile()).thenReturn(compileSuccess);
+
+        ExecutionResult exec = new ExecutionResult(ExecutionStatus.ACCEPTED, 50L, 8808L, 0, 1, null, "0\n", null);
+        when(session.executeTestCase(tc.getInput())).thenReturn(exec);
+        when(submissionRepository.save(any(Submission.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        SubmissionResponse response = evaluationService.evaluate(testSubmission);
+
+        assertThat(response.getStatus()).isEqualTo(SubmissionStatus.WRONG_ANSWER);
+        assertThat(response.getTestResults().get(0).getStatus()).isEqualTo(TestCaseResultStatus.WRONG_ANSWER);
+        assertThat(response.getTestResults().get(0).getActualOutput()).isEqualTo("0\n");
+        assertThat(response.getTestResults().get(0).getExpectedOutput()).isEqualTo("3");
+        assertThat(response.getTestCases()).isNotNull();
+        assertThat(response.getTestCases().get(0).getStatus()).isEqualTo(TestCaseResultStatus.WRONG_ANSWER);
+        assertThat(response.getTestCases().get(0).getActualOutput()).isEqualTo("0\n");
+        assertThat(response.getTestCases().get(0).getExpectedOutput()).isEqualTo("3");
+    }
+
+    @Test
+    @DisplayName("Test 4: Function prints true but returns false, Expected true -> WRONG_ANSWER")
+    void test4_functionPrintsTrueReturnsFalse_expectedTrue_returnsWrongAnswer() {
+        TestCase tc = new TestCase(testProblem, "\"()\"", "True", false);
+        tc.setId(304L);
+
+        when(testCaseRepository.findByProblemIdOrderByIdAsc(1L)).thenReturn(List.of(tc));
+        when(javaExecutionSandbox.createSession(eq(100L), anyString())).thenReturn(session);
+
+        ExecutionResult compileSuccess = new ExecutionResult();
+        compileSuccess.setStatus(ExecutionStatus.ACCEPTED);
+        when(session.compile()).thenReturn(compileSuccess);
+
+        // When user code prints True but returns False, the harness isolates stdout so the judged output is False
+        ExecutionResult exec = new ExecutionResult(ExecutionStatus.ACCEPTED, 40L, 18000L, 0, 1, null, "False\n", null);
+        when(session.executeTestCase(tc.getInput())).thenReturn(exec);
+        when(submissionRepository.save(any(Submission.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        SubmissionResponse response = evaluationService.evaluate(testSubmission);
+
+        assertThat(response.getStatus()).isEqualTo(SubmissionStatus.WRONG_ANSWER);
+        assertThat(response.getTestResults().get(0).getStatus()).isEqualTo(TestCaseResultStatus.WRONG_ANSWER);
+        assertThat(response.getTestResults().get(0).getActualOutput()).isEqualTo("False\n");
+        assertThat(response.getTestResults().get(0).getExpectedOutput()).isEqualTo("True");
+    }
+
+    @Test
+    @DisplayName("Test 7: Hidden testcase wrong -> overall WRONG_ANSWER, expected hidden output must not appear in API response")
+    void test7_hiddenTestCaseWrong_overallWrongAnswer_expectedHiddenOutputNotExposed() {
+        TestCase publicCase = new TestCase(testProblem, "abcabcbb", "3", false);
+        publicCase.setId(3071L);
+
+        TestCase hiddenCase = new TestCase(testProblem, "pwwkew", "3", true);
+        hiddenCase.setId(3072L);
+
+        when(testCaseRepository.findByProblemIdOrderByIdAsc(1L)).thenReturn(List.of(publicCase, hiddenCase));
+        when(javaExecutionSandbox.createSession(eq(100L), anyString())).thenReturn(session);
+
+        ExecutionResult compileSuccess = new ExecutionResult();
+        compileSuccess.setStatus(ExecutionStatus.ACCEPTED);
+        when(session.compile()).thenReturn(compileSuccess);
+
+        ExecutionResult exec1 = new ExecutionResult(ExecutionStatus.ACCEPTED, 45L, 8800L, 1, 1, null, "3\n", null);
+        ExecutionResult exec2 = new ExecutionResult(ExecutionStatus.ACCEPTED, 50L, 8808L, 0, 1, null, "0\n", null);
+        when(session.executeTestCase(publicCase.getInput())).thenReturn(exec1);
+        when(session.executeTestCase(hiddenCase.getInput())).thenReturn(exec2);
+        when(submissionRepository.save(any(Submission.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        SubmissionResponse response = evaluationService.evaluate(testSubmission);
+
+        assertThat(response.getStatus()).isEqualTo(SubmissionStatus.WRONG_ANSWER);
+        assertThat(response.getPassedTests()).isEqualTo(1);
+        assertThat(response.getTotalTests()).isEqualTo(2);
+        assertThat(response.getTestResults()).hasSize(2);
+
+        // Case 1 (public) passed
+        assertThat(response.getTestResults().get(0).getStatus()).isEqualTo(TestCaseResultStatus.PASSED);
+        assertThat(response.getTestResults().get(0).getExpectedOutput()).isEqualTo("3");
+        assertThat(response.getTestResults().get(0).isHidden()).isFalse();
+
+        // Case 2 (hidden) failed with WRONG_ANSWER, but expectedOutput is null and input is masked
+        assertThat(response.getTestResults().get(1).getStatus()).isEqualTo(TestCaseResultStatus.WRONG_ANSWER);
+        assertThat(response.getTestResults().get(1).getActualOutput()).isEqualTo("0\n");
+        assertThat(response.getTestResults().get(1).getExpectedOutput()).isNull();
+        assertThat(response.getTestResults().get(1).getInput()).isEqualTo("...");
+        assertThat(response.getTestResults().get(1).isHidden()).isTrue();
     }
 }

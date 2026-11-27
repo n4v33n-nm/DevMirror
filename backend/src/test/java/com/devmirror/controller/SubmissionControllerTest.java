@@ -9,8 +9,10 @@ import com.devmirror.repository.DeveloperProfileRepository;
 import com.devmirror.repository.ProblemRepository;
 import com.devmirror.repository.SubmissionRepository;
 import com.devmirror.repository.UserRepository;
+import com.devmirror.execution.JavaExecutionSandbox;
 import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -59,6 +61,9 @@ class SubmissionControllerTest {
 
     @Autowired
     private PasswordEncoder passwordEncoder;
+
+    @Autowired
+    private JavaExecutionSandbox javaExecutionSandbox;
 
     private String userOneToken;
     private Problem testProblem;
@@ -109,6 +114,8 @@ class SubmissionControllerTest {
     @Test
     @DisplayName("POST /api/submissions: Authenticated user creates submission and receives evaluation result")
     void createSubmission_asAuthenticatedUser_returns201WithEvaluationResult() throws Exception {
+        Assumptions.assumeTrue(javaExecutionSandbox.isAvailable(), "Docker daemon must be available for execution tests");
+
         String payload = String.format("""
                 {
                     "problemId": %d,
@@ -182,8 +189,8 @@ class SubmissionControllerTest {
         String payload = String.format("""
                 {
                     "problemId": %d,
-                    "language": "PYTHON",
-                    "sourceCode": "print('hello')"
+                    "language": "RUBY",
+                    "sourceCode": "puts 'hello'"
                 }
                 """, testProblem.getId());
 
@@ -193,7 +200,7 @@ class SubmissionControllerTest {
                         .content(payload))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.status").value(400))
-                .andExpect(jsonPath("$.message").value("Unsupported programming language: PYTHON"));
+                .andExpect(jsonPath("$.message").value("Unsupported programming language: RUBY"));
     }
 
     @Test

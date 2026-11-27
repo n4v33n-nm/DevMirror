@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useMemo } from 'react'
 import { Link } from 'react-router-dom'
 import problemService from '../services/problemService'
 import DifficultyBadge from '../components/DifficultyBadge'
@@ -11,6 +11,8 @@ export default function ProblemsPage() {
   const [selectedCategory, setSelectedCategory] = useState('ALL')
   const [selectedStatus, setSelectedStatus] = useState('ALL') // 'ALL' | 'SOLVED' | 'UNSOLVED'
   const [searchQuery, setSearchQuery] = useState('')
+  const [currentPage, setCurrentPage] = useState(1)
+  const [pageSize, setPageSize] = useState(20)
 
   const fetchProblems = async () => {
     setIsLoading(true)
@@ -29,53 +31,150 @@ export default function ProblemsPage() {
     fetchProblems()
   }, [])
 
-  // Extract unique categories from loaded problems
-  const availableCategories = Array.from(
-    new Set(problems.map((p) => p.category).filter(Boolean))
-  )
+  // Reset to page 1 whenever filters change
+  useEffect(() => {
+    setCurrentPage(1)
+  }, [selectedDifficulty, selectedCategory, selectedStatus, searchQuery, pageSize])
+
+  // Compute counts for difficulty tabs
+  const difficultyCounts = useMemo(() => {
+    const counts = { ALL: problems.length, EASY: 0, MEDIUM: 0, HARD: 0 }
+    problems.forEach((p) => {
+      const diff = (p.difficulty || '').toUpperCase()
+      if (counts[diff] !== undefined) {
+        counts[diff]++
+      }
+    })
+    return counts
+  }, [problems])
+
+  // Extract unique categories and counts
+  const categoryCounts = useMemo(() => {
+    const map = {}
+    problems.forEach((p) => {
+      if (p.category) {
+        const cat = p.category.toUpperCase()
+        map[cat] = (map[cat] || 0) + 1
+      }
+    })
+    return map
+  }, [problems])
+
+  const availableCategories = useMemo(() => {
+    return Object.keys(categoryCounts).sort()
+  }, [categoryCounts])
 
   // Filter problems locally by difficulty, category, status, and search query
-  const filteredProblems = problems.filter((problem) => {
-    const matchesDifficulty =
-      selectedDifficulty === 'ALL' ||
-      (problem.difficulty || '').toUpperCase() === selectedDifficulty
+  const filteredProblems = useMemo(() => {
+    return problems.filter((problem) => {
+      const matchesDifficulty =
+        selectedDifficulty === 'ALL' ||
+        (problem.difficulty || '').toUpperCase() === selectedDifficulty
 
-    const matchesCategory =
-      selectedCategory === 'ALL' ||
-      (problem.category || '').toUpperCase() === selectedCategory
+      const matchesCategory =
+        selectedCategory === 'ALL' ||
+        (problem.category || '').toUpperCase() === selectedCategory
 
-    const isSolved = Boolean(problem.solved)
-    const matchesStatus =
-      selectedStatus === 'ALL' ||
-      (selectedStatus === 'SOLVED' && isSolved) ||
-      (selectedStatus === 'UNSOLVED' && !isSolved)
+      const isSolved = Boolean(problem.solved)
+      const matchesStatus =
+        selectedStatus === 'ALL' ||
+        (selectedStatus === 'SOLVED' && isSolved) ||
+        (selectedStatus === 'UNSOLVED' && !isSolved)
 
-    const query = searchQuery.trim().toLowerCase()
-    const matchesSearch =
-      !query ||
-      (problem.title || '').toLowerCase().includes(query) ||
-      (problem.category || '').toLowerCase().includes(query)
+      const query = searchQuery.trim().toLowerCase()
+      const matchesSearch =
+        !query ||
+        (problem.title || '').toLowerCase().includes(query) ||
+        (problem.category || '').toLowerCase().includes(query)
 
-    return matchesDifficulty && matchesCategory && matchesStatus && matchesSearch
-  })
+      return matchesDifficulty && matchesCategory && matchesStatus && matchesSearch
+    })
+  }, [problems, selectedDifficulty, selectedCategory, selectedStatus, searchQuery])
+
+  // Pagination calculations
+  const totalPages = Math.max(1, Math.ceil(filteredProblems.length / pageSize))
+  const safeCurrentPage = Math.min(Math.max(1, currentPage), totalPages)
+  const startIndex = (safeCurrentPage - 1) * pageSize
+  const endIndex = Math.min(startIndex + pageSize, filteredProblems.length)
+  const paginatedProblems = filteredProblems.slice(startIndex, endIndex)
+
+  // Generate page numbers for pagination controls
+  const pageNumbers = useMemo(() => {
+    const pages = []
+    if (totalPages <= 7) {
+      for (let i = 1; i <= totalPages; i++) pages.push(i)
+    } else {
+      if (safeCurrentPage <= 4) {
+        pages.push(1, 2, 3, 4, 5, '...', totalPages)
+      } else if (safeCurrentPage >= totalPages - 3) {
+        pages.push(1, '...', totalPages - 4, totalPages - 3, totalPages - 2, totalPages - 1, totalPages)
+      } else {
+        pages.push(1, '...', safeCurrentPage - 1, safeCurrentPage, safeCurrentPage + 1, '...', totalPages)
+      }
+    }
+    return pages
+  }, [totalPages, safeCurrentPage])
+
+  const solvedCount = useMemo(() => {
+    return problems.filter((p) => Boolean(p.solved)).length
+  }, [problems])
 
   return (
     <div className="container" style={{ padding: '40px 24px' }}>
       {/* Page Header */}
       <div style={{ marginBottom: '32px' }}>
-        <h1
-          style={{
-            fontSize: '2.2rem',
-            fontWeight: 800,
-            letterSpacing: '-0.02em',
-            marginBottom: '8px',
-          }}
-        >
-          Coding <span className="gradient-text">Problems</span>
-        </h1>
-        <p style={{ color: 'var(--text-secondary)', fontSize: '1.05rem' }}>
-          Explore algorithmic challenges, practice Java implementations, and evaluate your solutions against isolated test sandboxes.
-        </p>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '16px' }}>
+          <div>
+            <h1
+              style={{
+                fontSize: '2.2rem',
+                fontWeight: 800,
+                letterSpacing: '-0.02em',
+                marginBottom: '8px',
+              }}
+            >
+              Coding <span className="gradient-text">Problems</span>
+            </h1>
+            <p style={{ color: 'var(--text-secondary)', fontSize: '1.05rem', maxWidth: '750px' }}>
+              Explore the curated collection of 100 core DSA challenges across 15 essential computer science domains.
+              Solve in Java 17, Python 3, C++17, C11, or JavaScript with isolated sandbox evaluation.
+            </p>
+          </div>
+
+          {/* Quick Stats Pill */}
+          {!isLoading && !error && problems.length > 0 && (
+            <div
+              className="glass-panel"
+              style={{
+                padding: '12px 20px',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '20px',
+                fontSize: '0.88rem',
+              }}
+            >
+              <div>
+                <span style={{ color: 'var(--text-muted)', display: 'block', fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                  Catalog
+                </span>
+                <span style={{ fontWeight: 800, color: 'var(--accent-primary)', fontSize: '1.2rem' }}>
+                  {problems.length}
+                </span>
+                <span style={{ color: 'var(--text-secondary)', fontSize: '0.8rem', marginLeft: '4px' }}>problems</span>
+              </div>
+              <div style={{ width: '1px', height: '28px', backgroundColor: 'var(--border-subtle)' }} />
+              <div>
+                <span style={{ color: 'var(--text-muted)', display: 'block', fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                  Solved
+                </span>
+                <span style={{ fontWeight: 800, color: '#34d399', fontSize: '1.2rem' }}>
+                  {solvedCount}
+                </span>
+                <span style={{ color: 'var(--text-secondary)', fontSize: '0.8rem', marginLeft: '4px' }}>/ {problems.length}</span>
+              </div>
+            </div>
+          )}
+        </div>
       </div>
 
       {/* Filter & Search Bar */}
@@ -83,7 +182,7 @@ export default function ProblemsPage() {
         className="glass-panel"
         style={{
           padding: '20px',
-          marginBottom: '28px',
+          marginBottom: '24px',
           display: 'flex',
           flexDirection: 'column',
           gap: '16px',
@@ -100,16 +199,17 @@ export default function ProblemsPage() {
           }}
         >
           {/* Difficulty Filter Tabs */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
             {['ALL', 'EASY', 'MEDIUM', 'HARD'].map((diff) => {
               const isSelected = selectedDifficulty === diff
+              const count = difficultyCounts[diff] ?? 0
               return (
                 <button
                   key={diff}
                   type="button"
                   onClick={() => setSelectedDifficulty(diff)}
                   style={{
-                    padding: '7px 16px',
+                    padding: '7px 14px',
                     borderRadius: 'var(--radius-sm)',
                     fontSize: '0.85rem',
                     fontWeight: 600,
@@ -122,9 +222,23 @@ export default function ProblemsPage() {
                     border: isSelected
                       ? '1px solid var(--accent-primary)'
                       : '1px solid var(--border-subtle)',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '6px',
                   }}
                 >
-                  {diff === 'ALL' ? 'All Difficulties' : diff.charAt(0) + diff.slice(1).toLowerCase()}
+                  <span>{diff === 'ALL' ? 'All Difficulties' : diff.charAt(0) + diff.slice(1).toLowerCase()}</span>
+                  <span
+                    style={{
+                      fontSize: '0.75rem',
+                      padding: '1px 6px',
+                      borderRadius: '10px',
+                      backgroundColor: isSelected ? 'rgba(255, 255, 255, 0.25)' : 'rgba(255, 255, 255, 0.08)',
+                      color: isSelected ? '#ffffff' : 'var(--text-muted)',
+                    }}
+                  >
+                    {count}
+                  </span>
                 </button>
               )
             })}
@@ -164,13 +278,14 @@ export default function ProblemsPage() {
             display: 'flex',
             flexWrap: 'wrap',
             alignItems: 'center',
+            justifyContent: 'space-between',
             gap: '16px',
             paddingTop: '12px',
             borderTop: '1px solid var(--border-subtle)',
           }}
         >
           {/* Status Filter */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
             <span style={{ fontSize: '0.82rem', color: 'var(--text-muted)', fontWeight: 600 }}>
               Status:
             </span>
@@ -203,32 +318,59 @@ export default function ProblemsPage() {
             })}
           </div>
 
-          {/* Category Dropdown */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginLeft: 'auto' }}>
-            <span style={{ fontSize: '0.82rem', color: 'var(--text-muted)', fontWeight: 600 }}>
-              Category:
-            </span>
-            <select
-              value={selectedCategory}
-              onChange={(e) => setSelectedCategory(e.target.value)}
-              style={{
-                padding: '6px 12px',
-                borderRadius: 'var(--radius-sm)',
-                backgroundColor: 'rgba(15, 21, 35, 0.8)',
-                border: '1px solid var(--border-subtle)',
-                color: 'var(--text-primary)',
-                fontSize: '0.85rem',
-                outline: 'none',
-                cursor: 'pointer',
-              }}
-            >
-              <option value="ALL">All Categories</option>
-              {availableCategories.map((cat) => (
-                <option key={cat} value={cat}>
-                  {cat}
-                </option>
-              ))}
-            </select>
+          {/* Category Dropdown & Items Per Page */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '16px', flexWrap: 'wrap' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <span style={{ fontSize: '0.82rem', color: 'var(--text-muted)', fontWeight: 600 }}>
+                Category:
+              </span>
+              <select
+                value={selectedCategory}
+                onChange={(e) => setSelectedCategory(e.target.value)}
+                style={{
+                  padding: '6px 12px',
+                  borderRadius: 'var(--radius-sm)',
+                  backgroundColor: 'rgba(15, 21, 35, 0.8)',
+                  border: '1px solid var(--border-subtle)',
+                  color: 'var(--text-primary)',
+                  fontSize: '0.85rem',
+                  outline: 'none',
+                  cursor: 'pointer',
+                }}
+              >
+                <option value="ALL">All Categories ({problems.length})</option>
+                {availableCategories.map((cat) => (
+                  <option key={cat} value={cat}>
+                    {cat} ({categoryCounts[cat] || 0})
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <span style={{ fontSize: '0.82rem', color: 'var(--text-muted)', fontWeight: 600 }}>
+                Per page:
+              </span>
+              <select
+                value={pageSize}
+                onChange={(e) => setPageSize(Number(e.target.value))}
+                style={{
+                  padding: '6px 10px',
+                  borderRadius: 'var(--radius-sm)',
+                  backgroundColor: 'rgba(15, 21, 35, 0.8)',
+                  border: '1px solid var(--border-subtle)',
+                  color: 'var(--text-primary)',
+                  fontSize: '0.85rem',
+                  outline: 'none',
+                  cursor: 'pointer',
+                }}
+              >
+                <option value={10}>10</option>
+                <option value={20}>20</option>
+                <option value={50}>50</option>
+                <option value={100}>100</option>
+              </select>
+            </div>
           </div>
         </div>
       </div>
@@ -295,6 +437,41 @@ export default function ProblemsPage() {
         </div>
       )}
 
+      {/* Results Header & Counter */}
+      {!isLoading && !error && (
+        <div
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            marginBottom: '14px',
+            padding: '0 4px',
+          }}
+        >
+          <span style={{ color: 'var(--text-secondary)', fontSize: '0.88rem' }}>
+            {filteredProblems.length === 0 ? (
+              '0 problems found'
+            ) : (
+              <>
+                Showing <strong style={{ color: 'var(--text-primary)' }}>{startIndex + 1}–{endIndex}</strong> of{' '}
+                <strong style={{ color: 'var(--text-primary)' }}>{filteredProblems.length}</strong> problems
+                {filteredProblems.length !== problems.length && (
+                  <span style={{ color: 'var(--text-muted)', marginLeft: '6px' }}>
+                    (filtered from {problems.length} total)
+                  </span>
+                )}
+              </>
+            )}
+          </span>
+
+          {filteredProblems.length > 0 && totalPages > 1 && (
+            <span style={{ color: 'var(--text-muted)', fontSize: '0.82rem' }}>
+              Page {safeCurrentPage} of {totalPages}
+            </span>
+          )}
+        </div>
+      )}
+
       {/* Problem Cards List */}
       {!isLoading && !error && (
         <>
@@ -332,7 +509,7 @@ export default function ProblemsPage() {
             </div>
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-              {filteredProblems.map((problem) => (
+              {paginatedProblems.map((problem) => (
                 <div
                   key={problem.id}
                   className="glass-panel"
@@ -456,6 +633,104 @@ export default function ProblemsPage() {
                   </Link>
                 </div>
               ))}
+            </div>
+          )}
+
+          {/* Pagination Controls */}
+          {filteredProblems.length > 0 && totalPages > 1 && (
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'center',
+                alignItems: 'center',
+                gap: '8px',
+                marginTop: '32px',
+                flexWrap: 'wrap',
+              }}
+            >
+              {/* Prev Button */}
+              <button
+                type="button"
+                onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                disabled={safeCurrentPage === 1}
+                style={{
+                  padding: '7px 14px',
+                  borderRadius: 'var(--radius-sm)',
+                  backgroundColor: 'rgba(255, 255, 255, 0.05)',
+                  border: '1px solid var(--border-subtle)',
+                  color: safeCurrentPage === 1 ? 'var(--text-muted)' : 'var(--text-primary)',
+                  cursor: safeCurrentPage === 1 ? 'not-allowed' : 'pointer',
+                  fontSize: '0.85rem',
+                  fontWeight: 600,
+                  opacity: safeCurrentPage === 1 ? 0.5 : 1,
+                  transition: 'all var(--transition-fast)',
+                }}
+              >
+                ← Prev
+              </button>
+
+              {/* Page Number Buttons */}
+              {pageNumbers.map((num, idx) => {
+                if (num === '...') {
+                  return (
+                    <span
+                      key={`ellipsis-${idx}`}
+                      style={{
+                        padding: '0 6px',
+                        color: 'var(--text-muted)',
+                        fontSize: '0.85rem',
+                      }}
+                    >
+                      ...
+                    </span>
+                  )
+                }
+
+                const isActive = safeCurrentPage === num
+                return (
+                  <button
+                    key={num}
+                    type="button"
+                    onClick={() => setCurrentPage(num)}
+                    style={{
+                      minWidth: '34px',
+                      height: '34px',
+                      padding: '0 10px',
+                      borderRadius: 'var(--radius-sm)',
+                      backgroundColor: isActive ? 'var(--accent-primary)' : 'rgba(255, 255, 255, 0.05)',
+                      border: isActive ? '1px solid var(--accent-primary)' : '1px solid var(--border-subtle)',
+                      color: isActive ? '#ffffff' : 'var(--text-primary)',
+                      cursor: 'pointer',
+                      fontSize: '0.85rem',
+                      fontWeight: isActive ? 700 : 500,
+                      transition: 'all var(--transition-fast)',
+                    }}
+                  >
+                    {num}
+                  </button>
+                )
+              })}
+
+              {/* Next Button */}
+              <button
+                type="button"
+                onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                disabled={safeCurrentPage === totalPages}
+                style={{
+                  padding: '7px 14px',
+                  borderRadius: 'var(--radius-sm)',
+                  backgroundColor: 'rgba(255, 255, 255, 0.05)',
+                  border: '1px solid var(--border-subtle)',
+                  color: safeCurrentPage === totalPages ? 'var(--text-muted)' : 'var(--text-primary)',
+                  cursor: safeCurrentPage === totalPages ? 'not-allowed' : 'pointer',
+                  fontSize: '0.85rem',
+                  fontWeight: 600,
+                  opacity: safeCurrentPage === totalPages ? 0.5 : 1,
+                  transition: 'all var(--transition-fast)',
+                }}
+              >
+                Next →
+              </button>
             </div>
           )}
         </>

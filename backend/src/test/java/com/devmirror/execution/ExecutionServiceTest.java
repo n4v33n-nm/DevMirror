@@ -120,20 +120,28 @@ class ExecutionServiceTest {
     }
 
     @Test
-    @DisplayName("isLanguageSupported(): Returns true for supported languages (Java, case-insensitive)")
+    @DisplayName("isLanguageSupported(): Returns true for supported languages (Java, Python, C++, C, JavaScript)")
     void isLanguageSupported_supportedLanguages_returnsTrue() {
         assertThat(executionService.isLanguageSupported("JAVA")).isTrue();
         assertThat(executionService.isLanguageSupported("Java")).isTrue();
         assertThat(executionService.isLanguageSupported("java")).isTrue();
         assertThat(executionService.isLanguageSupported("  JAVA  ")).isTrue();
+        assertThat(executionService.isLanguageSupported("PYTHON")).isTrue();
+        assertThat(executionService.isLanguageSupported("python")).isTrue();
+        assertThat(executionService.isLanguageSupported("CPP")).isTrue();
+        assertThat(executionService.isLanguageSupported("c++")).isTrue();
+        assertThat(executionService.isLanguageSupported("C")).isTrue();
+        assertThat(executionService.isLanguageSupported("JAVASCRIPT")).isTrue();
+        assertThat(executionService.isLanguageSupported("javascript")).isTrue();
+        assertThat(executionService.isLanguageSupported("js")).isTrue();
     }
 
     @Test
     @DisplayName("isLanguageSupported(): Returns false for unsupported or empty languages")
     void isLanguageSupported_unsupportedLanguages_returnsFalse() {
-        assertThat(executionService.isLanguageSupported("PYTHON")).isFalse();
-        assertThat(executionService.isLanguageSupported("C++")).isFalse();
         assertThat(executionService.isLanguageSupported("RUST")).isFalse();
+        assertThat(executionService.isLanguageSupported("RUBY")).isFalse();
+        assertThat(executionService.isLanguageSupported("GO")).isFalse();
         assertThat(executionService.isLanguageSupported("")).isFalse();
         assertThat(executionService.isLanguageSupported("   ")).isFalse();
         assertThat(executionService.isLanguageSupported(null)).isFalse();
@@ -144,13 +152,13 @@ class ExecutionServiceTest {
     void execute_unsupportedLanguage_throwsException() {
         ExecutionRequest request = new ExecutionRequest(
                 1L,
-                "PYTHON",
-                "print('Hello World')"
+                "RUST",
+                "fn main() {}"
         );
 
         assertThatThrownBy(() -> executionService.execute(request))
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("Unsupported programming language: PYTHON");
+                .hasMessageContaining("Unsupported programming language: RUST");
     }
 
     @Test

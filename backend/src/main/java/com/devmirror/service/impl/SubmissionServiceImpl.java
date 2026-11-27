@@ -69,10 +69,11 @@ public class SubmissionServiceImpl implements SubmissionService {
         Problem problem = problemRepository.findById(request.getProblemId())
                 .orElseThrow(() -> new ResourceNotFoundException("Problem", "id", request.getProblemId()));
 
+        String normalizedLanguage = com.devmirror.entity.SupportedLanguage.from(request.getLanguage()).name();
         Submission submission = new Submission(
                 user,
                 problem,
-                request.getLanguage().trim(),
+                normalizedLanguage,
                 request.getSourceCode()
         );
         submission.setStatus(SubmissionStatus.PENDING);
@@ -110,9 +111,10 @@ public class SubmissionServiceImpl implements SubmissionService {
         long totalTests = testCaseRepository.countByProblemId(submission.getProblem().getId());
         long passedTests = results.stream().filter(r -> r.getStatus() == TestCaseResultStatus.PASSED).count();
 
-        List<SubmissionTestCaseResultResponse> resultResponses = results.stream()
-                .map(SubmissionTestCaseResultResponse::fromEntity)
-                .toList();
+        List<SubmissionTestCaseResultResponse> resultResponses = new java.util.ArrayList<>();
+        for (int i = 0; i < results.size(); i++) {
+            resultResponses.add(SubmissionTestCaseResultResponse.fromEntity(results.get(i), i + 1));
+        }
 
         return SubmissionResponse.fromEntity(submission, (int) passedTests, (int) totalTests, resultResponses);
     }

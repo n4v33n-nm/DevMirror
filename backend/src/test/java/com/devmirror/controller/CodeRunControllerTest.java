@@ -148,8 +148,8 @@ class CodeRunControllerTest {
         String payload = String.format("""
                 {
                     "problemId": %d,
-                    "language": "PYTHON",
-                    "sourceCode": "print('hello')",
+                    "language": "RUBY",
+                    "sourceCode": "puts 'hello'",
                     "input": ""
                 }
                 """, testProblem.getId());
@@ -159,7 +159,7 @@ class CodeRunControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(payload))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message").value("Unsupported programming language: PYTHON"));
+                .andExpect(jsonPath("$.message").value("Unsupported programming language: RUBY"));
     }
 
     @Test
@@ -235,12 +235,14 @@ class CodeRunControllerTest {
                         .content(payload))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("ACCEPTED"))
+                .andExpect(jsonPath("$.verdict").value("ACCEPTED"))
+                .andExpect(jsonPath("$.executionStatus").value("SUCCEEDED"))
                 .andExpect(jsonPath("$.output").value("0 1"))
+                .andExpect(jsonPath("$.actualOutput").value("0 1"))
+                .andExpect(jsonPath("$.expectedOutput").value("0 1"))
                 .andExpect(jsonPath("$.compilerOutput").doesNotExist())
                 .andExpect(jsonPath("$.errorMessage").doesNotExist())
                 .andExpect(jsonPath("$.executionTimeMs").isNumber())
-                // Ensure hidden test data is NEVER returned
-                .andExpect(jsonPath("$.expectedOutput").doesNotExist())
                 .andExpect(jsonPath("$.testResults").doesNotExist());
 
         // STRICT GUARANTEE: No Submission entity created by Run Code

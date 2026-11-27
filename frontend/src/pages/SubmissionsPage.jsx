@@ -2,6 +2,18 @@ import React, { useState, useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import submissionService from '../services/submissionService'
 
+const LANGUAGE_DISPLAY_NAMES = {
+  'JAVA': '☕ Java 17',
+  'PYTHON': '🐍 Python 3',
+  'CPP': '⚡ C++17',
+  'C': '🔵 C',
+  'JAVASCRIPT': '🟨 JavaScript',
+  'Java': '☕ Java 17',
+  'Python': '🐍 Python 3',
+  'C++': '⚡ C++17',
+  'JavaScript': '🟨 JavaScript',
+}
+
 export default function SubmissionsPage() {
   const [submissions, setSubmissions] = useState([])
   const [isLoading, setIsLoading] = useState(true)
@@ -301,7 +313,7 @@ export default function SubmissionsPage() {
                           </td>
 
                           <td style={{ padding: '16px 20px', color: 'var(--text-secondary)', fontFamily: 'var(--font-mono)' }}>
-                            {sub.language || 'Java'}
+                            {LANGUAGE_DISPLAY_NAMES[sub.language] || sub.language || 'Java'}
                           </td>
 
                           <td style={{ padding: '16px 20px', fontFamily: 'var(--font-mono)', color: 'var(--text-primary)' }}>

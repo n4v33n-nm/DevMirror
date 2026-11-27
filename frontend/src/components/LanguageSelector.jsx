@@ -1,5 +1,19 @@
 import React from 'react'
 
+const DEFAULT_LANGUAGES = ['Java', 'Python', 'C++', 'C', 'JavaScript']
+
+const LANGUAGE_LABELS = {
+  'Java': '☕ Java 17',
+  'JAVA': '☕ Java 17',
+  'Python': '🐍 Python 3',
+  'PYTHON': '🐍 Python 3',
+  'C++': '⚡ C++17',
+  'CPP': '⚡ C++17',
+  'C': '🔵 C',
+  'JavaScript': '🟨 JavaScript',
+  'JAVASCRIPT': '🟨 JavaScript',
+}
+
 /**
  * Reusable Language Selector dropdown component for coding workspaces.
  * Matches DevMirror dark glassmorphism theme and enforces accessibility.
@@ -8,14 +22,14 @@ import React from 'react'
  *   selectedLanguage: string,
  *   onLanguageChange: (lang: string) => void,
  *   disabled?: boolean,
- *   availableLanguages?: string[]
+ *   availableLanguages?: Array<string | { id: string, label: string }>
  * }} props
  */
 export default function LanguageSelector({
   selectedLanguage = 'Java',
   onLanguageChange,
   disabled = false,
-  availableLanguages = ['Java'],
+  availableLanguages = DEFAULT_LANGUAGES,
 }) {
   return (
     <div
@@ -77,18 +91,22 @@ export default function LanguageSelector({
             e.target.style.boxShadow = 'none'
           }}
         >
-          {availableLanguages.map((lang) => (
-            <option
-              key={lang}
-              value={lang}
-              style={{
-                backgroundColor: 'var(--bg-secondary)',
-                color: 'var(--text-primary)',
-              }}
-            >
-              {lang}
-            </option>
-          ))}
+          {availableLanguages.map((item) => {
+            const val = typeof item === 'object' ? item.id : item
+            const display = typeof item === 'object' ? item.label : (LANGUAGE_LABELS[val] || val)
+            return (
+              <option
+                key={val}
+                value={val}
+                style={{
+                  backgroundColor: 'var(--bg-secondary)',
+                  color: 'var(--text-primary)',
+                }}
+              >
+                {display}
+              </option>
+            )
+          })}
         </select>
 
         {/* Custom Caret Arrow */}

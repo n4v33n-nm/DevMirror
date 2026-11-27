@@ -18,6 +18,7 @@ class ManualExecutionVerificationTest {
         ExecutionProperties properties = new ExecutionProperties();
         properties.setTimeoutMs(10000L);
         DockerJavaExecutionSandbox sandbox = new DockerJavaExecutionSandbox(properties);
+        org.junit.jupiter.api.Assumptions.assumeTrue(sandbox.isAvailable(), "Docker daemon not available");
 
         String code = """
                 public class Main {
@@ -48,6 +49,7 @@ class ManualExecutionVerificationTest {
         ExecutionProperties properties = new ExecutionProperties();
         properties.setTimeoutMs(3000L); // 3 seconds timeout for fast verification
         DockerJavaExecutionSandbox sandbox = new DockerJavaExecutionSandbox(properties);
+        org.junit.jupiter.api.Assumptions.assumeTrue(sandbox.isAvailable(), "Docker daemon not available");
 
         String code = """
                 public class Main {

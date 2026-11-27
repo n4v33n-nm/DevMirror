@@ -16,5 +16,9 @@ public enum Category {
     DP,
     GREEDY,
     SORTING,
-    SEARCHING
+    SEARCHING,
+    TWO_POINTERS,
+    SLIDING_WINDOW,
+    HEAP,
+    BACKTRACKING
 }

@@ -1,65 +1,69 @@
 package com.devmirror.execution.impl;
 
 import com.devmirror.config.ExecutionProperties;
+import com.devmirror.entity.SupportedLanguage;
+import com.devmirror.execution.CodeExecutionStrategy;
 import com.devmirror.execution.ExecutionRequest;
 import com.devmirror.execution.ExecutionResult;
 import com.devmirror.execution.ExecutionService;
 import com.devmirror.execution.ExecutionStatus;
 import com.devmirror.execution.JavaExecutionSandbox;
+import com.devmirror.execution.strategy.CodeExecutionStrategyResolver;
 import com.devmirror.repository.SubmissionRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
-import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
  * Service implementation for code execution lifecycle management.
- * Validates execution payloads and coordinates with {@link JavaExecutionSandbox} to ensure
- * user-submitted code is executed strictly in isolated Docker containers, never on the host JVM.
+ * Validates execution payloads and coordinates with {@link CodeExecutionStrategyResolver}
+ * and isolated execution strategies to ensure user-submitted code is executed strictly in
+ * isolated Docker containers, never on the host JVM.
  */
 @Service
 public class ExecutionServiceImpl implements ExecutionService {
 
     private static final Logger log = LoggerFactory.getLogger(ExecutionServiceImpl.class);
 
-    private static final Set<String> SUPPORTED_LANGUAGES = Set.of(
-            "JAVA"
-    );
-
     private final JavaExecutionSandbox javaExecutionSandbox;
     private final ExecutionProperties properties;
     private final SubmissionRepository submissionRepository;
+    private final CodeExecutionStrategyResolver strategyResolver;
     private final ExecutorService executorService;
 
-    @org.springframework.beans.factory.annotation.Autowired
+    @Autowired
     public ExecutionServiceImpl(
             JavaExecutionSandbox javaExecutionSandbox,
             ExecutionProperties properties,
-            SubmissionRepository submissionRepository
+            SubmissionRepository submissionRepository,
+            CodeExecutionStrategyResolver strategyResolver
     ) {
         this.javaExecutionSandbox = javaExecutionSandbox;
         this.properties = properties;
         this.submissionRepository = submissionRepository;
+        this.strategyResolver = strategyResolver;
         this.executorService = Executors.newFixedThreadPool(4);
     }
 
     /**
-     * Constructor for unit tests and direct execution without repository updates.
+     * Backward-compatible constructor for testing and direct execution without repository updates or resolver.
      */
     public ExecutionServiceImpl(JavaExecutionSandbox javaExecutionSandbox, ExecutionProperties properties) {
-        this(javaExecutionSandbox, properties, null);
+        this(javaExecutionSandbox, properties, null, null);
+    }
+
+    public ExecutionServiceImpl(JavaExecutionSandbox javaExecutionSandbox, ExecutionProperties properties, SubmissionRepository submissionRepository) {
+        this(javaExecutionSandbox, properties, submissionRepository, null);
     }
 
     @Override
     public boolean isLanguageSupported(String language) {
-        if (language == null || language.isBlank()) {
-            return false;
-        }
-        return SUPPORTED_LANGUAGES.contains(language.trim().toUpperCase());
+        return SupportedLanguage.isSupported(language);
     }
 
     @Override
@@ -85,6 +89,12 @@ public class ExecutionServiceImpl implements ExecutionService {
 
         log.info("Dispatching execution request for submission ID {} in language '{}' to isolated sandbox.",
                 request.getSubmissionId(), request.getLanguage());
+
+        if (strategyResolver != null) {
+            SupportedLanguage lang = SupportedLanguage.from(request.getLanguage());
+            CodeExecutionStrategy strategy = strategyResolver.resolve(lang);
+            return strategy.execute(request.getSubmissionId(), request.getSourceCode());
+        }
 
         return javaExecutionSandbox.execute(request.getSubmissionId(), request.getSourceCode());
     }

@@ -53,6 +53,21 @@ public class ExecutionProperties {
     private String dockerImage = "eclipse-temurin:17-jdk-alpine";
 
     /**
+     * Docker image utilized for running Python submissions.
+     */
+    private String pythonDockerImage = "python:3-alpine";
+
+    /**
+     * Docker image utilized for compiling and running C/C++ submissions.
+     */
+    private String gccDockerImage = "gcc:13";
+
+    /**
+     * Docker image utilized for running JavaScript (Node.js) submissions.
+     */
+    private String nodeDockerImage = "node:alpine";
+
+    /**
      * Master switch to enable or disable actual Docker execution.
      */
     private boolean enabled = true;
@@ -119,6 +134,30 @@ public class ExecutionProperties {
 
     public void setDockerImage(String dockerImage) {
         this.dockerImage = dockerImage;
+    }
+
+    public String getPythonDockerImage() {
+        return pythonDockerImage;
+    }
+
+    public void setPythonDockerImage(String pythonDockerImage) {
+        this.pythonDockerImage = pythonDockerImage;
+    }
+
+    public String getGccDockerImage() {
+        return gccDockerImage;
+    }
+
+    public void setGccDockerImage(String gccDockerImage) {
+        this.gccDockerImage = gccDockerImage;
+    }
+
+    public String getNodeDockerImage() {
+        return nodeDockerImage;
+    }
+
+    public void setNodeDockerImage(String nodeDockerImage) {
+        this.nodeDockerImage = nodeDockerImage;
     }
 
     public boolean isEnabled() {
